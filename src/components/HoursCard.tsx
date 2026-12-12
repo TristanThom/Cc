@@ -40,7 +40,7 @@ export default function HoursCard({ vehicleId, period, now, businessMiles }: { v
       </div>
 
       {h.apps.length === 0 ? (
-        <p className="px-4 py-4 text-sm font-semibold text-ink-2">Import your Uber and Lyft stats screenshots for this period to compare their online time with your shift time.</p>
+        <p className="px-4 py-4 text-sm font-semibold text-ink-2">Import your Uber and Lyft stats screenshots, or add time online when you log income, to compare online time with your shift time.</p>
       ) : (
         <div className="space-y-4 p-4">
           {h.totalOnlineMin !== null && (
@@ -50,7 +50,7 @@ export default function HoursCard({ vehicleId, period, now, businessMiles }: { v
               {h.totalOnlineMin > h.shiftMin + 1 && h.shiftMin >= 1 && (
                 <p className="mt-1 text-xs font-semibold text-ink-2">Online time is more than shift time because an hour with two apps on counts for both.</p>
               )}
-              {h.totalOnlineMin < h.shiftMin - 1 && <p className="mt-1 text-xs font-semibold text-ink-2">{fmtDuration(h.shiftMin - h.totalOnlineMin)} of your shift had no app online, or isn't covered by the stats imported.</p>}
+              {h.totalOnlineMin < h.shiftMin - 1 && <p className="mt-1 text-xs font-semibold text-ink-2">{fmtDuration(h.shiftMin - h.totalOnlineMin)} of your shift had no app online, or isn't covered by the stats or time online you've logged.</p>}
             </div>
           )}
 

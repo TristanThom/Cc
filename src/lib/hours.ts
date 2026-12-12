@@ -96,12 +96,48 @@ export function statsInPeriod(stats: PlatformStat[], vehicleId: string, p: Perio
   })
 }
 
+/**
+ * Time online typed on income entries, as day stats: one per app and app day, adding up the
+ * amounts and minutes. An app day already covered by a screenshot stat (daily or weekly) is left
+ * out, so the same hours never count twice.
+ */
+export function manualStats(stats: PlatformStat[], txns: Txn[], vehicleId: string): PlatformStat[] {
+  const real = stats.filter((s) => s.vehicleId === vehicleId)
+  const byDay = new Map<string, PlatformStat>()
+  for (const t of txns) {
+    if (t.vehicleId !== vehicleId || t.type !== 'income' || !(Number(t.onlineMin) > 0)) continue
+    const date = appDayKey(t.category, t.ts)
+    const key = t.category + '|' + date
+    const s = byDay.get(key) ?? { id: 'manual:' + key, vehicleId, app: t.category, period: 'day' as const, date, earnings: 0, onlineMin: 0, updatedAt: 0 }
+    s.earnings = (s.earnings ?? 0) + t.amount
+    s.onlineMin = (s.onlineMin ?? 0) + Number(t.onlineMin)
+    byDay.set(key, s)
+  }
+  return [...byDay.values()].filter((m) => {
+    const [start] = statWindow(m)
+    return !real.some((r) => r.app === m.app && statWindow(r)[0] <= start && start < statWindow(r)[1])
+  })
+}
+
+/** Reads "7:45" (h:mm) or "7.75" (hours) as minutes. Empty gives null; anything else NaN. */
+export function parseOnline(v: string): number | null {
+  v = v.trim()
+  if (!v) return null
+  const hm = /^(\d{1,2}):([0-5]\d)$/.exec(v)
+  if (hm) return Number(hm[1]) * 60 + Number(hm[2])
+  if (!/^\d{0,2}(\.\d+)?$/.test(v)) return NaN
+  const n = Number(v)
+  return Number.isFinite(n) ? Math.round(n * 60) : NaN
+}
+export const fmtOnline = (min: number) => `${Math.floor(min / 60)}:${pad(Math.round(min % 60))}`
+
 export function hoursSummary(stats: PlatformStat[], shifts: Shift[], txns: Txn[], vehicleId: string, p: Period, now: number): HoursSummary {
   const shiftMin = shiftMinutesIn(shifts, vehicleId, p.start, Math.min(p.end, now), now)
   const income = txns.filter((t) => t.vehicleId === vehicleId && t.type === 'income' && inPeriod(t.ts, p)).reduce((a, t) => a + t.amount, 0)
 
   const byApp = new Map<string, AppHours>()
-  for (const s of statsInPeriod(stats, vehicleId, p)) {
+  // Manual day stats go through statsInPeriod on their own, so they never hide a real weekly stat.
+  for (const s of [...statsInPeriod(stats, vehicleId, p), ...statsInPeriod(manualStats(stats, txns, vehicleId), vehicleId, p)]) {
     const a = byApp.get(s.app) ?? { app: s.app, records: 0, earnings: null, tips: null, onlineMin: null, bookedMin: null, bookedMi: null, trips: null, rejected: null, shiftMin: 0, onlineHourly: null }
     a.records++
     a.earnings = add(a.earnings, s.earnings)

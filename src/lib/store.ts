@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
-import { defaultMaint, demoData, emptyData, uid } from './defaults'
+import { defaultMaint, demoData, emptyData, nextSwatch, uid } from './defaults'
+import { DATA_VERSION, upgradeLists } from './migrate'
 import { activeShiftOf, adjustBreaks, chainFloor, currentOdo, defaultRate, fmtDate, fmtTime, KM_PER_MI, shiftBounds } from './engine'
 import type { AppData, CardPrefs, Category, FuelSplit, MaintItem, Platform, PlatformStat, Shift, ThemeMode, Txn, TxnType, Unit, Vehicle } from './types'
 
@@ -82,6 +83,8 @@ export interface Actions {
   setFuelSplit: (mode: FuelSplit) => void
   setCardPrefs: (prefs: CardPrefs) => void
   addCategory: (type: TxnType, name: string, color: string) => Result
+  /** Returns the pick-list name for `name`, adding it (or showing it again if hidden) when needed. */
+  ensureCategory: (type: TxnType, name: string) => string
   toggleCategory: (id: string) => void
   removeCategory: (id: string) => void
   // maintenance
@@ -258,6 +261,18 @@ export const useStore = create<AppData & Actions>()(
         set((s) => ({ categories: [...s.categories, c] }))
         return null
       },
+      ensureCategory: (type, name) => {
+        name = name.trim().replace(/\s+/g, ' ')
+        const cats = get().categories
+        const found = cats.find((c) => c.type === type && sameName(c.name, name))
+        if (found) {
+          if (found.hidden) set((s) => ({ categories: s.categories.map((c) => (c.id === found.id ? { ...c, hidden: false } : c)) }))
+          return found.name
+        }
+        const c: Category = { id: uid(), type, name, color: nextSwatch(cats.map((x) => x.color)), hidden: false }
+        set((s) => ({ categories: [...s.categories, c] }))
+        return name
+      },
       toggleCategory: (id) => set((s) => ({ categories: s.categories.map((c) => (c.id === id ? { ...c, hidden: !c.hidden } : c)) })),
       removeCategory: (id) => set((s) => ({ categories: s.categories.filter((c) => c.id !== id) })),
 
@@ -298,15 +313,20 @@ export const useStore = create<AppData & Actions>()(
         const arr = <T,>(x: T[] | undefined, fallback: T[]) => (Array.isArray(x) ? x : fallback)
         const vehicles = d.vehicles.filter((v) => v && typeof v.id === 'string' && Number.isFinite(v.startOdo))
         const ids = new Set(vehicles.map((v) => v.id))
+        // Older backups get the same pick-list upgrade as data saved on the phone.
+        const lists = upgradeLists({
+          txns: arr(d.txns, []).filter((t) => t && ids.has(t.vehicleId) && Number.isFinite(t.amount)),
+          categories: arr(d.categories, base.categories).filter((c) => c && typeof c.name === 'string'),
+        })
         set({
           vehicles,
           activeVehicleId: ids.has(d.activeVehicleId ?? '') ? d.activeVehicleId! : (vehicles[0]?.id ?? null),
           shifts: d.shifts.filter((s) => s && ids.has(s.vehicleId) && Number.isFinite(s.startOdo) && Number.isFinite(s.startTs)),
-          txns: arr(d.txns, []).filter((t) => t && ids.has(t.vehicleId) && Number.isFinite(t.amount)),
+          txns: lists.txns,
           maint: arr(d.maint, []).filter((m) => m && ids.has(m.vehicleId)),
           stats: arr(d.stats, []).filter((x) => x && ids.has(x.vehicleId) && typeof x.date === 'string'),
           platforms: arr(d.platforms, base.platforms),
-          categories: arr(d.categories, base.categories),
+          categories: lists.categories,
           settings: { ...base.settings, ...(d.settings ?? {}) },
           onboarded: vehicles.length > 0,
           isDemo: false,
@@ -316,8 +336,14 @@ export const useStore = create<AppData & Actions>()(
     }),
     {
       name: 'waypoint-v1',
-      version: 1,
+      version: DATA_VERSION,
       storage: createJSONStorage(() => safeStorage),
+      // Runs once on the phone when data saved by an older build is loaded. Only adds and hides.
+      migrate: (persisted, version) => {
+        const d = persisted as Partial<AppData>
+        if (version >= 2 || !d || !Array.isArray(d.categories) || !Array.isArray(d.txns)) return persisted as AppData & Actions
+        return upgradeLists({ ...d, categories: d.categories, txns: d.txns }) as unknown as AppData & Actions
+      },
     },
   ),
 )

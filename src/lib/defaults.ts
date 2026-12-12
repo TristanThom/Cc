@@ -21,22 +21,26 @@ const BRAND: [string, string][] = [
 export const defaultPlatforms = (): Platform[] =>
   BRAND.map(([name, color], i) => ({ id: uid(), name, color, active: i < 2, builtin: true }))
 
-export const defaultCategories = (): Category[] => {
-  const mk = (type: Category['type'], name: string, color: string): Category => ({ id: uid(), type, name, color, hidden: false, builtin: true })
-  return [
-    mk('income', 'Uber', '#000000'),
-    mk('income', 'Lyft', '#FF00BF'),
-    mk('income', 'DoorDash', '#FF3008'),
-    mk('income', 'Instacart', '#0AAD0A'),
-    mk('income', 'Tips / Cash', '#15803D'),
-    mk('income', 'Bonus / Quest', '#7C3AED'),
-    mk('expense', 'Fuel / Gas', '#B91C1C'),
-    mk('expense', 'Maintenance', '#334155'),
-    mk('expense', 'Tolls / Parking', '#0284C7'),
-    mk('expense', 'Car Wash', '#0D9488'),
-    mk('expense', 'Tires / Brakes', '#EA580C'),
-  ]
-}
+/** The pick lists a new install starts with. Anything else the driver types is added to them. */
+export const DEFAULT_CATEGORIES: [Category['type'], string, string][] = [
+  ['income', 'Uber', '#000000'],
+  ['income', 'Lyft', '#FF00BF'],
+  ['expense', 'Gas', '#B91C1C'],
+  ['expense', 'Insurance', '#7C3AED'],
+  ['expense', 'Maintenance', '#334155'],
+  ['expense', 'Car Wash', '#0D9488'],
+  ['expense', 'Tolls', '#0284C7'],
+  ['expense', 'Parking', '#EA580C'],
+]
+
+/** Built-in options from before data version 2; kept on upgrade, hidden when nothing uses them. */
+export const RETIRED_CATEGORIES = ['DoorDash', 'Instacart', 'Tips / Cash', 'Bonus / Quest', 'Tolls / Parking', 'Tires / Brakes']
+
+export const defaultCategories = (): Category[] =>
+  DEFAULT_CATEGORIES.map(([type, name, color]) => ({ id: uid(), type, name, color, hidden: false, builtin: true }))
+
+/** A colour for an option the driver typed: the next swatch not already used, else cycling. */
+export const nextSwatch = (used: string[]) => SWATCHES.find((c) => !used.includes(c)) ?? SWATCHES[used.length % SWATCHES.length]
 
 export const MAINT_PRESETS: { name: string; interval: number; notifyBefore: number }[] = [
   { name: 'Oil Change', interval: 5000, notifyBefore: 500 },
@@ -111,8 +115,8 @@ export function demoData(now = Date.now()): AppData {
       })
       if (r() < 0.45) txns.push({ id: uid(), vehicleId: v.id, type: 'income', category: 'Tips / Cash', amount: 5 + Math.floor(r() * 30), ts: endTs + 300_000, note: 'Cash tips' })
       if (r() < 0.12) txns.push({ id: uid(), vehicleId: v.id, type: 'income', category: 'Bonus / Quest', amount: 25 + Math.floor(r() * 4) * 15, ts: endTs + 600_000, note: 'Weekly quest completed' })
-      if (r() < 0.4) txns.push({ id: uid(), vehicleId: v.id, type: 'expense', category: 'Fuel / Gas', amount: Math.round((18 + r() * 30) * 100) / 100, ts: startTs - 900_000, note: 'Fill-up' })
-      if (r() < 0.12) txns.push({ id: uid(), vehicleId: v.id, type: 'expense', category: 'Tolls / Parking', amount: Math.round((3 + r() * 12) * 100) / 100, ts: startTs + 3_600_000, note: 'Airport toll' })
+      if (r() < 0.4) txns.push({ id: uid(), vehicleId: v.id, type: 'expense', category: 'Gas', amount: Math.round((18 + r() * 30) * 100) / 100, ts: startTs - 900_000, note: 'Fill-up' })
+      if (r() < 0.12) txns.push({ id: uid(), vehicleId: v.id, type: 'expense', category: 'Tolls', amount: Math.round((3 + r() * 12) * 100) / 100, ts: startTs + 3_600_000, note: 'Airport toll' })
       if (r() < 0.07) txns.push({ id: uid(), vehicleId: v.id, type: 'expense', category: 'Car Wash', amount: 15, ts: endTs + 1_800_000, note: '' })
     }
     return odo
@@ -139,8 +143,17 @@ export function demoData(now = Date.now()): AppData {
     mk(crv.id, 'Air Filter', 15000, 1000, 15600, crvOdo),
   ]
 
+  // Demo income comes from more apps than the default lists hold; give each one an option.
+  const categories = [...base.categories]
+  for (const t of txns) {
+    if (categories.some((c) => c.type === t.type && c.name === t.category)) continue
+    const color = BRAND.find(([n]) => n === t.category)?.[1] ?? nextSwatch(categories.map((c) => c.color))
+    categories.push({ id: uid(), type: t.type, name: t.category, color, hidden: false })
+  }
+
   return {
     ...base,
+    categories,
     vehicles: [prius, crv],
     activeVehicleId: prius.id,
     shifts,

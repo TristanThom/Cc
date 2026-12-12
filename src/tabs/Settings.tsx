@@ -2,6 +2,7 @@ import { Car, Check, DatabaseBackup, Download, FlaskConical, ImageUp, Moon, Penc
 import { useEffect, useRef, useState } from 'react'
 import { Btn, Card, Confirm, cx, ErrorText, Field, inputCls, Segmented, Sheet } from '../components/ui'
 import { currentOdo, defaultRate, fmtRate, num } from '../lib/engine'
+import { DATA_VERSION } from '../lib/migrate'
 import { isNative, saveFile } from '../lib/native'
 import { OfferCapture } from '../lib/offers'
 import { snapshot, toast, useStore } from '../lib/store'
@@ -27,7 +28,7 @@ export default function Settings() {
   const showForm = (v: Vehicle | null) => (setForm((f) => ({ v, key: f.key + 1 })), setFormOpen(true))
 
   const exportBackup = async () => {
-    const saved = await saveFile(`waypoint-backup-${new Date().toLocaleDateString('en-CA')}.json`, JSON.stringify({ app: 'Waypoint', version: 1, exportedAt: new Date().toISOString(), data: snapshot() }, null, 2), 'application/json')
+    const saved = await saveFile(`waypoint-backup-${new Date().toLocaleDateString('en-CA')}.json`, JSON.stringify({ app: 'Waypoint', version: DATA_VERSION, exportedAt: new Date().toISOString(), data: snapshot() }, null, 2), 'application/json')
     if (saved) toast(isNative ? 'Backup ready' : 'Backup downloaded')
   }
   const onFile = async (f?: File) => {

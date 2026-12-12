@@ -56,6 +56,11 @@ export interface Txn {
   gallons?: number
   /** File name of the receipt photo kept on the phone. */
   receipt?: string
+  /**
+   * Income only: minutes the driver was online for this payout, typed by hand. Used for the app's
+   * online hourly when no screenshot stats cover that app day.
+   */
+  onlineMin?: number
 }
 
 /**

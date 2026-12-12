@@ -9,6 +9,7 @@ import ShareCard from '../components/ShareCard'
 import { SWATCHES } from '../lib/defaults'
 import { isNative } from '../lib/native'
 import { OfferCapture } from '../lib/offers'
+import { fmtOnline, parseOnline } from '../lib/hours'
 import { fuelSummary } from '../lib/receipt'
 import { buildLedger, inPeriod, listPeriods, mileTotals, money, moneyTotals, num, periodFor, relDate, signedMoney, toLocalInput, type Period, type PeriodMode } from '../lib/engine'
 import { toast, useNow, useStore, useVehicle } from '../lib/store'
@@ -123,7 +124,10 @@ export default function Income() {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
                       <Pill color={colorOf(t)}>{t.category}</Pill>
-                      <span className="shrink-0 text-xs font-bold text-ink-2">{relDate(t.ts, now)}</span>
+                      <span className="shrink-0 text-xs font-bold text-ink-2">
+                        {relDate(t.ts, now)}
+                        {t.onlineMin ? ` · ${fmtOnline(t.onlineMin)} online` : ''}
+                      </span>
                     </span>
                     {t.note && <span className="mt-1 block truncate text-sm font-semibold text-ink-2">{t.note}</span>}
                   </span>
@@ -302,7 +306,7 @@ const CHIPS: Record<TxnType, number[]> = { income: [25, 50, 100, 200], expense: 
 
 function TxnSheet({ open, target, onClose, vehicleId, defaultTs }: { open: boolean; target: Txn | 'new'; onClose: () => void; vehicleId: string; defaultTs: number | null }) {
   const categories = useStore((s) => s.categories)
-  const { saveTxn, deleteTxn } = useStore.getState()
+  const { saveTxn, deleteTxn, ensureCategory } = useStore.getState()
   const existing = target !== 'new' ? target : null
   const [type, setType] = useState<TxnType>(existing?.type ?? 'income')
   const [category, setCategory] = useState(existing?.category ?? '')
@@ -310,8 +314,11 @@ function TxnSheet({ open, target, onClose, vehicleId, defaultTs }: { open: boole
   const [note, setNote] = useState(existing?.note ?? '')
   const [when, setWhen] = useState(toLocalInput(existing?.ts ?? defaultTs ?? Date.now()))
   const [manage, setManage] = useState(false)
+  /** Text the driver is typing as a new option; null while picking from the list. */
+  const [custom, setCustom] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [gallons, setGallons] = useState(existing?.gallons !== undefined ? String(existing.gallons) : '')
+  const [online, setOnline] = useState(existing?.onlineMin ? fmtOnline(existing.onlineMin) : '')
   const [photo, setPhoto] = useState<string | null>(null)
   const showReceipt = async () => {
     if (!existing?.receipt) return
@@ -332,11 +339,16 @@ function TxnSheet({ open, target, onClose, vehicleId, defaultTs }: { open: boole
   const save = () => {
     const ts = new Date(when).getTime()
     if (!(n > 0)) return setErr('Enter an amount greater than $0.')
-    if (!category) return setErr('Pick a category.')
+    if (custom !== null && !custom.trim()) return setErr(`Type a ${type === 'income' ? 'source' : 'type'}, or pick one from the list.`)
+    if (custom === null && !category) return setErr('Pick a category.')
     if (!Number.isFinite(ts)) return setErr('Pick a valid date.')
     const g = Number(gallons)
     if (type === 'expense' && gallons !== '' && !(g > 0 && g < 200)) return setErr('Gallons should be a number like 9.412, or left empty.')
-    saveTxn({ id: existing?.id, vehicleId, type, category, amount: Math.round(n * 100) / 100, ts, note: note.trim(), importKey: existing?.importKey, receipt: existing?.receipt, gallons: type === 'expense' && gallons !== '' ? g : undefined })
+    const onlineMin = type === 'income' ? parseOnline(online) : null
+    if (onlineMin !== null && !(onlineMin > 0 && onlineMin <= 24 * 60)) return setErr('Enter time online like 7:45 or 7.75, or leave it empty.')
+    // A typed value joins the pick list (or matches one already there, ignoring case).
+    const name = custom !== null ? ensureCategory(type, custom) : category
+    saveTxn({ id: existing?.id, vehicleId, type, category: name, amount: Math.round(n * 100) / 100, ts, note: note.trim(), importKey: existing?.importKey, receipt: existing?.receipt, gallons: type === 'expense' && gallons !== '' ? g : undefined, onlineMin: onlineMin ?? undefined })
     toast(`${type === 'income' ? 'Income' : 'Expense'} saved`)
     onClose()
   }
@@ -385,7 +397,7 @@ function TxnSheet({ open, target, onClose, vehicleId, defaultTs }: { open: boole
                 type="button"
                 role="tab"
                 aria-selected={type === t}
-                onClick={() => (setType(t), setErr(null))}
+                onClick={() => (setType(t), setCustom(null), setErr(null))}
                 className={cx(
                   'min-h-14 rounded-xl border-2 border-ink text-lg font-black capitalize',
                   type === t ? (t === 'income' ? 'bg-go-dark text-white' : 'bg-stop text-white') : 'bg-surface',
@@ -419,18 +431,35 @@ function TxnSheet({ open, target, onClose, vehicleId, defaultTs }: { open: boole
                 <button
                   key={c.id}
                   type="button"
-                  aria-pressed={category === c.name}
-                  onClick={() => setCategory(c.name)}
-                  className={cx('flex min-h-12 items-center gap-2 rounded-xl border-2 border-ink px-3 text-left text-sm font-extrabold', category === c.name ? 'bg-ink text-on-ink' : 'bg-surface')}
+                  aria-pressed={custom === null && category === c.name}
+                  onClick={() => (setCategory(c.name), setCustom(null), setErr(null))}
+                  className={cx('flex min-h-12 items-center gap-2 rounded-xl border-2 border-ink px-3 text-left text-sm font-extrabold', custom === null && category === c.name ? 'bg-ink text-on-ink' : 'bg-surface')}
                 >
                   <span className="size-3 shrink-0 rounded-full border border-white" style={{ background: c.color }} />
                   <span className="truncate">{c.name}</span>
                 </button>
               ))}
-              <button type="button" onClick={() => setManage(true)} className="flex min-h-12 items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink bg-bg-2 text-sm font-extrabold">
+              <button
+                type="button"
+                aria-pressed={custom !== null}
+                onClick={() => (setCustom(custom ?? ''), setErr(null))}
+                className={cx('flex min-h-12 items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink text-sm font-extrabold', custom !== null ? 'bg-ink text-on-ink' : 'bg-bg-2')}
+              >
                 <Plus size={16} strokeWidth={3} /> Custom
               </button>
             </div>
+            {custom !== null && (
+              <input
+                autoFocus
+                className={cx(inputCls, 'mt-2')}
+                value={custom}
+                maxLength={24}
+                aria-label={type === 'income' ? 'New income source' : 'New expense type'}
+                placeholder={type === 'income' ? 'Type a source, e.g. DoorDash' : 'Type an expense, e.g. Phone plan'}
+                onChange={(e) => (setCustom(e.target.value), setErr(null))}
+              />
+            )}
+            {custom !== null && <p className="mt-1 text-xs font-semibold text-ink-2">Saved to your list for next time.</p>}
           </div>
 
           <Keypad value={amount} onChange={(x) => (setAmount(x), setErr(null))} decimal maxLen={7} />
@@ -443,6 +472,11 @@ function TxnSheet({ open, target, onClose, vehicleId, defaultTs }: { open: boole
             <Field label="Note (optional)">
               <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Weekly payout" maxLength={80} />
             </Field>
+            {type === 'income' && (
+              <Field label="Time online (optional)" hint="Hours the app had you online, like 7:45.">
+                <input className={cx(inputCls, 'num')} inputMode="decimal" value={online} placeholder="h:mm" onChange={(e) => (setOnline(e.target.value.replace(/[^\d:.]/g, '').slice(0, 5)), setErr(null))} />
+              </Field>
+            )}
             {type === 'expense' && (
               <Field label="Gallons (fuel only)">
                 <input className={cx(inputCls, 'num')} inputMode="decimal" value={gallons} placeholder="e.g. 9.412" onChange={(e) => (setGallons(e.target.value.replace(/[^\d.]/g, '').slice(0, 7)), setErr(null))} />

@@ -74,6 +74,13 @@ workflow write access, and the run failed to start.
   not counted.
 - Share cards never show addresses, rider details or the plate. A card day is a working day
   from 4 AM.
+- Data version 2 (Dec 2026, change log item 9 Phase 1): pick lists start with Uber, Lyft;
+  Gas, Insurance, Maintenance, Car Wash, Tolls, Parking. A value typed under "Custom" joins the
+  list. The upgrade (`src/lib/migrate.ts`) runs on saved data and on restored backups; it only
+  adds and hides: "Fuel / Gas" becomes "Gas", old built-ins are hidden when unused.
+- Income entries can carry typed time online (`Txn.onlineMin`). It feeds an app's online
+  hourly only for app days no screenshot stat covers, so hours never count twice.
+- Save point before that change: tag `savepoint-2026-12-12-before-income`.
 
 ## Offer tracking (accessibility service)
 
