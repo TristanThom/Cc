@@ -1,6 +1,6 @@
 import { Check, CheckCheck, ChevronRight, Flag, Gauge, Play, Plus, Rocket, Square, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { BreakStepper, Btn, Card, cx, ErrorText, Field, inputCls, Keypad, OdometerDrum, PhotoInput, Segmented, Sheet, Swatches } from '../components/ui'
+import { BreakStepper, Btn, cx, ErrorText, Field, inputCls, Keypad, OdometerDrum, PhotoInput, Segmented, Sheet, Swatches } from '../components/ui'
 import { SWATCHES } from '../lib/defaults'
 import { activeShiftOf, buildLedger, chainFloor, currentOdo, fmtClock, fmtDuration, fmtTime, grossMinutes, mileTotals, money, num, periodFor, shiftLengthMin, toLocalInput, weekLabel, yearPeriod, type Period } from '../lib/engine'
 import { toast, useNow, useStore, useVehicle } from '../lib/store'
@@ -22,27 +22,32 @@ export default function Home() {
       <div className="min-w-0 space-y-4">
         {!hasShifts && <SetupGuide odo={odo} onStart={() => setSheet('start')} />}
 
-        <Card className="overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setSheet('check')}
-            className="flex w-full flex-col items-center gap-3 px-4 py-5 active:bg-bg-2"
-            aria-label={`Current odometer ${num(odo)}. Tap to update or ${active ? 'end' : 'start'} a shift`}
-          >
-            <span className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-ink-2">
-              <Gauge size={16} strokeWidth={3} /> {active ? 'Shift start odometer' : 'Current odometer'}
-            </span>
-            <OdometerDrum value={odo} />
-            <span className="flex items-center gap-1 text-sm font-extrabold text-ink-2">
-              Tap to update <ChevronRight size={16} strokeWidth={3} />
-            </span>
-          </button>
-        </Card>
-
-        {active ? <ActiveShiftBar shift={active} onEnd={() => setSheet('end')} /> : (
-          <Btn tone="amber" big className="w-full text-2xl" onClick={() => setSheet('start')}>
-            <Play size={26} strokeWidth={3} fill="currentColor" /> Start Shift
-          </Btn>
+        {active ? (
+          <ActiveShiftBar shift={active} odo={odo} onEnd={() => setSheet('end')} onOdo={() => setSheet('check')} />
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => setSheet('check')}
+              className="flex w-full flex-col items-center gap-1 rounded-2xl px-4 py-5 active:bg-tile"
+              aria-label={`Current odometer ${num(odo)}. Tap to update or start a shift`}
+            >
+              <span className="flex items-center gap-1.5 text-xs font-bold text-ink-2">
+                <Gauge size={14} strokeWidth={2.5} /> Odometer
+              </span>
+              <span className="num text-[clamp(2.75rem,15vw,4rem)] font-black leading-none">{num(odo)}</span>
+              <span className="flex items-center gap-1 text-sm font-bold text-accent-text">
+                Tap to update <ChevronRight size={16} strokeWidth={2.5} />
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSheet('start')}
+              className="flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-2xl font-black text-on-accent active:opacity-85"
+            >
+              <Play size={24} strokeWidth={3} fill="currentColor" /> Start shift
+            </button>
+          </>
         )}
       </div>
 
@@ -66,14 +71,14 @@ function SetupGuide({ odo, onStart }: { odo: number; onStart: () => void }) {
     ['Start your first shift', 'Confirm the odometer — every mile from here is tracked.', false],
   ] as const
   return (
-    <Card className="border-go-dark bg-go-soft p-4">
-      <h2 className="flex items-center gap-2 text-lg font-black text-go-text">
-        <Rocket size={22} strokeWidth={2.5} /> First-Time Setup Ready
+    <section className="rounded-2xl bg-tile p-4">
+      <h2 className="flex items-center gap-2 text-lg font-black text-accent-text">
+        <Rocket size={22} strokeWidth={2.5} /> First-time setup ready
       </h2>
       <ol className="mt-3 space-y-2">
         {steps.map(([t, d, done], i) => (
           <li key={t} className="flex items-start gap-3">
-            <span className={cx('num grid size-7 shrink-0 place-items-center rounded-full border-2 border-ink text-sm font-black', done ? 'bg-go-dark text-white' : 'bg-amber text-brand')}>
+            <span className={cx('num grid size-7 shrink-0 place-items-center rounded-full text-sm font-black', done ? 'bg-accent text-on-accent' : 'bg-bg-2 text-ink')}>
               {done ? <Check size={16} strokeWidth={4} /> : i + 1}
             </span>
             <span className="text-sm font-semibold text-ink-2">
@@ -83,46 +88,52 @@ function SetupGuide({ odo, onStart }: { odo: number; onStart: () => void }) {
           </li>
         ))}
       </ol>
-      <Btn tone="ink" className="mt-3 w-full" onClick={onStart}>
+      <button type="button" className="mt-3 flex min-h-12 w-full items-center justify-center gap-1 rounded-xl bg-bg-2 font-extrabold text-ink active:opacity-85" onClick={onStart}>
         Start first shift <ChevronRight size={18} strokeWidth={3} />
-      </Btn>
-    </Card>
+      </button>
+    </section>
   )
 }
 
 /* ------------------------- Active shift bar ------------------------ */
 
-function ActiveShiftBar({ shift, onEnd }: { shift: Shift; onEnd: () => void }) {
+function ActiveShiftBar({ shift, odo, onEnd, onOdo }: { shift: Shift; odo: number; onEnd: () => void; onOdo: () => void }) {
   const now = useNow(1000)
   const bump = useStore((s) => s.bumpBreak)
+  const unit = useStore((s) => s.settings.unit)
   return (
-    <section className="rounded-2xl border-2 border-ink bg-go-dark p-4 text-white shadow-hard" aria-label="Active shift">
-      <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest">
-        <span className="relative flex size-3 shrink-0">
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-white opacity-70" />
-          <span className="relative inline-flex size-3 rounded-full bg-white" />
+    <section className="space-y-3" aria-label="Active shift">
+      <div className="flex flex-col items-center gap-1 py-3 text-center">
+        <span className="flex items-center gap-2 text-xs font-bold text-accent-text">
+          <span className="relative flex size-2.5 shrink-0">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
+            <span className="relative inline-flex size-2.5 rounded-full bg-accent" />
+          </span>
+          On shift since {fmtTime(shift.startTs)}
         </span>
-        Shift active · since {fmtTime(shift.startTs)}
-      </div>
-      <div className="mt-1 flex items-end justify-between gap-3">
-        <div className="num text-[clamp(2.25rem,11vw,3rem)] font-black leading-none" aria-label="Elapsed time">
+        <span className="num text-[clamp(3rem,17vw,4.5rem)] font-black leading-none text-accent-text" aria-label="Elapsed time">
           {fmtClock(now - shift.startTs)}
-        </div>
-        <div className="shrink-0 text-right">
-          <div className="text-[10px] font-extrabold uppercase tracking-wider text-white/80">Shift Length</div>
-          <div className="num text-2xl font-black">{fmtDuration(shiftLengthMin(shift, now))}</div>
-        </div>
+        </span>
+        <span className="text-sm font-bold text-ink-2">
+          Shift length <span className="num text-ink">{fmtDuration(shiftLengthMin(shift, now))}</span> after breaks
+        </span>
+        <span className="max-w-full truncate text-sm font-bold text-ink-2">{shift.platforms.join(' · ') || 'No platform selected'}</span>
       </div>
-      <p className="mt-2 truncate text-sm font-bold text-white/90">{shift.platforms.join(' · ') || 'No platform selected'}</p>
-      <div className="mt-3 rounded-xl border-2 border-white/60 p-2">
-        <BreakStepper dark minutes={shift.breakMin} onBump={(d) => bump(shift.id, d)} />
+      <div className="rounded-2xl bg-tile p-2">
+        <BreakStepper minutes={shift.breakMin} onBump={(d) => bump(shift.id, d)} />
       </div>
+      <button type="button" onClick={onOdo} className="flex w-full items-center justify-between rounded-2xl bg-tile px-4 py-3 text-left active:opacity-85">
+        <span className="text-xs font-bold text-ink-2">Start odometer</span>
+        <span className="num text-lg font-black">
+          {num(odo)} <span className="text-sm text-ink-2">{unit}</span>
+        </span>
+      </button>
       <button
         type="button"
         onClick={onEnd}
-        className="mt-3 flex min-h-16 w-full items-center justify-center gap-2 rounded-xl border-2 border-ink bg-surface text-2xl font-black text-ink active:bg-bg-2"
+        className="flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl bg-end text-2xl font-black text-on-end active:opacity-85"
       >
-        <Square size={22} strokeWidth={3} fill="currentColor" /> End Shift
+        <Square size={22} strokeWidth={3} fill="currentColor" /> End shift
       </button>
     </section>
   )
@@ -139,8 +150,8 @@ function MetricsCard({ vehicle }: { vehicle: Vehicle }) {
   const period: Period = range === 'year' ? yearPeriod(now) : periodFor(range, now)
   const t = mileTotals(ledger, period, now)
   return (
-    <Card>
-      <div className="p-3 pb-0">
+    <section className="space-y-3">
+      <div>
         <Segmented
           label="Metrics period"
           value={range}
@@ -152,27 +163,28 @@ function MetricsCard({ vehicle }: { vehicle: Vehicle }) {
           ]}
         />
       </div>
-      <div className="grid grid-cols-2 divide-x-2 divide-ink">
-        <div className="p-4">
-          <div className="text-xs font-extrabold uppercase tracking-wide text-ink-2">Business Miles</div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-2xl bg-tile p-4">
+          <div className="text-xs font-bold text-ink-2">Business miles</div>
           <div className="num mt-1 text-3xl font-black">
             {num(t.business)}
             <span className="ml-1 text-base text-ink-2">{unit}</span>
           </div>
         </div>
-        <div className="bg-go-soft p-4">
-          <div className="text-xs font-extrabold uppercase tracking-wide text-go-text">Est. Tax Write-Off</div>
-          <div className="num mt-1 text-3xl font-black text-go-text">{money(t.business * rate)}</div>
+        <div className="rounded-2xl bg-tile p-4">
+          <div className="text-xs font-bold text-ink-2">Est. tax write-off</div>
+          <div className="num mt-1 text-3xl font-black text-accent-text">{money(t.business * rate)}</div>
         </div>
       </div>
-      <p className="border-t-2 border-ink px-4 py-2 text-xs font-bold text-ink-2">{period.mode === 'week' ? weekLabel(period) : period.label}</p>
-    </Card>
+      <p className="px-1 text-xs font-bold text-ink-2">{period.mode === 'week' ? weekLabel(period) : period.label}</p>
+    </section>
   )
 }
 
 /* -------------------------- Platform grid -------------------------- */
 
-export function PlatformGrid({ locked, bare }: { locked?: boolean; bare?: boolean }) {
+/** `bare` is kept for callers; the grid has no card around it in either case now. */
+export function PlatformGrid({ locked }: { locked?: boolean; bare?: boolean }) {
   const platforms = useStore((s) => s.platforms)
   const { togglePlatform, setAllPlatforms, addPlatform, removePlatform } = useStore.getState()
   const [adding, setAdding] = useState(false)
@@ -184,18 +196,18 @@ export function PlatformGrid({ locked, bare }: { locked?: boolean; bare?: boolea
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-black">Active Gig Platforms</h2>
+        <h2 className="text-base font-black">Apps for {locked ? 'next' : 'this'} shift</h2>
         <button
           type="button"
           onClick={() => setAllPlatforms(!allOn)}
           aria-pressed={allOn}
-          className={cx('inline-flex min-h-12 items-center gap-1.5 rounded-xl border-2 border-ink px-3 text-sm font-extrabold', allOn ? 'bg-ink text-on-ink' : 'bg-surface')}
+          className={cx('inline-flex min-h-12 items-center gap-1.5 rounded-xl px-3 text-sm font-extrabold', allOn ? 'bg-bg-2 text-accent-text' : 'text-ink-2')}
         >
-          <CheckCheck size={18} strokeWidth={3} /> Select All
+          <CheckCheck size={18} strokeWidth={3} /> Select all
         </button>
       </div>
       {locked && <p className="mt-1 text-xs font-bold text-ink-2">Changes apply to your next shift.</p>}
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-2 grid grid-cols-2 gap-2">
         {platforms.map((p) => (
           <button
             key={p.id}
@@ -203,12 +215,12 @@ export function PlatformGrid({ locked, bare }: { locked?: boolean; bare?: boolea
             aria-pressed={p.active}
             onClick={() => togglePlatform(p.id)}
             className={cx(
-              'flex min-h-14 items-center gap-2 rounded-xl border-2 border-ink px-3 text-left text-sm font-extrabold transition-colors',
-              p.active ? 'text-white' : 'bg-surface text-ink',
+              'flex min-h-14 items-center gap-2 rounded-xl px-3 text-left text-sm font-extrabold transition-colors',
+              p.active ? 'bg-bg-2 text-ink' : 'bg-tile text-ink-2',
             )}
-            style={p.active ? { background: p.color, textShadow: '0 1px 2px rgba(0,0,0,.55)' } : undefined}
+            style={{ boxShadow: `inset 4px 0 0 ${p.color === '#000000' ? 'var(--color-ink)' : p.color}` }}
           >
-            <span className={cx('grid size-6 shrink-0 place-items-center rounded-md border-2', p.active ? 'border-white bg-surface text-ink' : 'border-ink')} style={p.active ? undefined : { background: p.color }}>
+            <span className={cx('grid size-6 shrink-0 place-items-center rounded-md', p.active ? 'bg-accent text-on-accent' : 'border-2 border-line')}>
               {p.active && <Check size={16} strokeWidth={4} />}
             </span>
             <span className="truncate">{p.name}</span>
@@ -217,7 +229,7 @@ export function PlatformGrid({ locked, bare }: { locked?: boolean; bare?: boolea
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="flex min-h-14 items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink bg-bg-2 text-sm font-extrabold active:bg-surface"
+          className="flex min-h-14 items-center justify-center gap-1 rounded-xl border-2 border-dashed border-line text-sm font-extrabold text-ink-2 active:bg-tile"
         >
           <Plus size={18} strokeWidth={3} /> Add
         </button>
@@ -227,7 +239,7 @@ export function PlatformGrid({ locked, bare }: { locked?: boolean; bare?: boolea
 
   return (
     <>
-      {bare ? <div>{body}</div> : <Card className="p-4">{body}</Card>}
+      <div>{body}</div>
       <Sheet
         open={adding}
         onClose={() => setAdding(false)}

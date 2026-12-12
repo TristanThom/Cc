@@ -133,7 +133,7 @@ function useAlertCount() {
 
 function Header({ tab, goTab, alertCount }: { tab: number; goTab: (i: number) => void; alertCount: number }) {
   return (
-    <header className="sticky top-0 z-30 shrink-0 border-b-2 border-ink bg-surface">
+    <header className="sticky top-0 z-30 shrink-0 border-b border-line bg-bg">
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4">
         <div className="flex items-center gap-2 text-xl font-black tracking-tight">
           <span className="num rounded-md bg-brand px-1.5 py-0.5 text-base text-amber">00</span>
@@ -190,7 +190,7 @@ function VehicleSwitcher() {
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`Vehicle: ${v.model}. Switch vehicle`}
-        className="flex min-h-12 max-w-[11rem] items-center gap-2 rounded-xl border-2 border-ink bg-ink px-3 text-sm font-black text-on-ink"
+        className="flex min-h-12 max-w-[11rem] items-center gap-2 rounded-xl bg-bg-2 px-3 text-sm font-black text-ink"
       >
         <span className="truncate">{label(v)}</span>
         <ChevronDown size={18} strokeWidth={3} className={cx('shrink-0 transition-transform', open && 'rotate-180')} />
@@ -235,7 +235,7 @@ function BottomNav({ tab, goTab, alertCount }: { tab: number; goTab: (i: number)
   const hasNext = win < TABS.length - VISIBLE
 
   return (
-    <nav aria-label="Sections" className="relative shrink-0 border-t-2 border-ink bg-surface md:hidden">
+    <nav aria-label="Sections" className="relative shrink-0 border-t border-line bg-surface md:hidden">
       <div className="overflow-hidden">
         <motion.div
           className="flex touch-pan-y"
@@ -266,14 +266,14 @@ function BottomNav({ tab, goTab, alertCount }: { tab: number; goTab: (i: number)
                 className="relative flex h-16 shrink-0 flex-col items-center justify-center gap-0.5 px-1"
                 draggable={false}
               >
-                {on && <motion.span layoutId="nav-pill" className="absolute inset-x-2 inset-y-1.5 rounded-xl bg-ink" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
-                <span className={cx('relative', on ? 'text-on-ink-accent' : 'text-ink-2')}>
+                {on && <motion.span layoutId="nav-pill" className="absolute inset-x-2 inset-y-1.5 rounded-xl bg-bg-2" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+                <span className={cx('relative', on ? 'text-accent-text' : 'text-ink-2')}>
                   <Icon size={24} strokeWidth={2.5} />
                   {t.id === 'alerts' && alertCount > 0 && (
                     <span className="num absolute -right-3 -top-1.5 grid min-w-5 place-items-center rounded-full border-2 border-white bg-stop px-1 text-[10px] font-black leading-4 text-white">{alertCount}</span>
                   )}
                 </span>
-                <span className={cx('relative text-xs font-extrabold', on ? 'text-on-ink' : 'text-ink-2')}>{t.label}</span>
+                <span className={cx('relative text-xs font-extrabold', on ? 'text-ink' : 'text-ink-2')}>{t.label}</span>
               </button>
             )
           })}
@@ -284,7 +284,7 @@ function BottomNav({ tab, goTab, alertCount }: { tab: number; goTab: (i: number)
       {hasNext && <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-5 bg-gradient-to-l from-surface to-transparent" />}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0.5 flex justify-center gap-1">
         {TABS.map((t, i) => (
-          <span key={t.id} className={cx('h-1 rounded-full transition-all', i >= win && i < win + VISIBLE ? 'w-3 bg-ink' : 'w-1 bg-line')} />
+          <span key={t.id} className={cx('h-1 rounded-full transition-all', i >= win && i < win + VISIBLE ? 'w-3 bg-accent' : 'w-1 bg-line')} />
         ))}
       </div>
     </nav>

@@ -59,7 +59,7 @@ export function Segmented<T extends string>({
   label: string
 }) {
   return (
-    <div role="tablist" aria-label={label} className={cx('flex rounded-xl border-2 border-ink bg-bg-2 p-1', className)}>
+    <div role="tablist" aria-label={label} className={cx('flex rounded-xl bg-bg-2 p-1', className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -69,7 +69,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.value)}
           className={cx(
             'min-h-12 flex-1 rounded-lg px-2 text-sm font-extrabold transition-colors',
-            value === o.value ? 'bg-ink text-on-ink' : 'text-ink-2',
+            value === o.value ? 'bg-surface text-ink shadow-sm' : 'text-ink-2',
           )}
         >
           {o.label}
@@ -276,7 +276,7 @@ export function BreakStepper({
 }) {
   const btn = cx(
     'num inline-flex min-h-12 min-w-[4.5rem] items-center justify-center gap-0.5 rounded-xl border-2 px-2 text-sm font-black disabled:opacity-40',
-    dark ? 'border-white bg-white/10 text-white active:bg-white active:text-go-dark' : 'border-ink bg-surface text-ink active:bg-ink active:text-on-ink',
+    dark ? 'border-white bg-white/10 text-white active:bg-white active:text-go-dark' : 'border-transparent bg-bg-2 text-ink active:bg-accent active:text-on-accent',
   )
   return (
     <div className="flex items-center gap-2" role="group" aria-label="Break time">
