@@ -176,21 +176,35 @@ function PeriodSummary({ vehicle }: { vehicle: Vehicle }) {
       </div>
       <div className="rounded-2xl bg-tile p-4">
         <div className="text-xs font-bold text-ink-2">Net earnings</div>
-        <div className={cx('num mt-1 text-[2.75rem] leading-none', m.net < 0 && 'text-stop-text')}>
-          <Money value={m.net} />
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3">
-          <div>
-            <div className="text-xs font-bold text-ink-2">Earnings</div>
-            <div className="num mt-0.5 text-xl text-accent-text">{money(m.income)}</div>
+        <div className="mt-1 flex items-end justify-between gap-3">
+          <div className={cx('num text-[2.75rem] leading-none', m.net < 0 && 'text-stop-text')}>
+            <Money value={m.net} />
           </div>
-          <div>
-            <div className="text-xs font-bold text-ink-2">Expenses</div>
-            <div className="num mt-0.5 text-xl text-stop-text">{money(m.expense)}</div>
+          <div className="shrink-0 space-y-1 text-right text-xs font-bold text-ink-2">
+            <div>
+              <span className="num text-base text-ink">{t.shiftCount}</span> {t.shiftCount === 1 ? 'shift' : 'shifts'}
+            </div>
+            {t.business > 0 && (
+              <div>
+                <span className="num text-base text-ink">{money(m.net / t.business)}</span> / {unit}
+              </div>
+            )}
           </div>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-2xl bg-tile p-4">
+          <div className="text-xs font-bold text-ink-2">Earnings</div>
+          <div className="num mt-1 text-3xl text-accent-text">
+            <Money value={m.income} />
+          </div>
+        </div>
+        <div className="rounded-2xl bg-tile p-4">
+          <div className="text-xs font-bold text-ink-2">Expenses</div>
+          <div className="num mt-1 text-3xl text-stop-text">
+            <Money value={m.expense} />
+          </div>
+        </div>
         <div className="rounded-2xl bg-tile p-4">
           <div className="text-xs font-bold text-ink-2">Business miles</div>
           <div className="num mt-1 text-3xl">
