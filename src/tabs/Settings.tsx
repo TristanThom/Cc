@@ -1,4 +1,5 @@
-import { Car, Check, DatabaseBackup, Download, FlaskConical, ImageUp, Moon, Pencil, Plus, Smartphone, Trash2, Upload } from 'lucide-react'
+import { DEFAULT_END_REMINDER_H } from '../lib/shiftNotice'
+import { BellRing, Car, Check, DatabaseBackup, Download, FlaskConical, ImageUp, Moon, Pencil, Plus, Smartphone, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Btn, Card, Confirm, cx, ErrorText, Field, inputCls, Segmented, Sheet } from '../components/ui'
 import { currentOdo, defaultRate, fmtRate, num } from '../lib/engine'
@@ -15,7 +16,7 @@ export default function Settings() {
   const activeId = useStore((s) => s.activeVehicleId)
   const shifts = useStore((s) => s.shifts)
   const settings = useStore((s) => s.settings)
-  const { selectVehicle, deleteVehicle, setRate, setUnit, setTheme, setSplitTips, setImportHints, setKeepImports, loadDemo, clearAll, restore } = useStore.getState()
+  const { selectVehicle, deleteVehicle, setRate, setUnit, setTheme, setEndReminderH, setSplitTips, setImportHints, setKeepImports, loadDemo, clearAll, restore } = useStore.getState()
   const [form, setForm] = useState<{ v: Vehicle | null; key: number }>({ v: null, key: 0 })
   const [formOpen, setFormOpen] = useState(false)
   const [del, setDel] = useState<Vehicle | null>(null)
@@ -93,6 +94,26 @@ export default function Settings() {
             ]}
           />
           <p className="text-xs font-semibold text-ink-2">System follows your phone's light or dark setting. Dark is easier on the eyes for night driving.</p>
+        </Card>
+
+        <Card className="space-y-3 p-4">
+          <h2 className="flex items-center gap-2 text-base font-black">
+            <BellRing size={20} strokeWidth={2.5} /> End-shift reminder
+          </h2>
+          <Segmented
+            label="Remind me to end my shift after"
+            value={String(settings.endReminderH ?? DEFAULT_END_REMINDER_H)}
+            onChange={(v) => setEndReminderH(Number(v))}
+            options={[
+              { value: '0', label: 'Off' },
+              { value: '8', label: '8 h' },
+              { value: '10', label: '10 h' },
+              { value: '12', label: '12 h' },
+            ]}
+          />
+          <p className="text-xs font-semibold text-ink-2">
+            A phone notification asks if you're still driving once a shift reaches this length, breaks not counted. It catches a shift you forgot to end, so your miles stay right.
+          </p>
         </Card>
 
         <Card className="space-y-1 p-4">

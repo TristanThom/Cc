@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { inPeriod, periodFor, weekLabel, yearPeriod } from './engine'
-import { shiftNotice } from './shiftNotice'
+import { endReminderAt, shiftNotice } from './shiftNotice'
 import { swipeDirection } from './swipe'
 
 describe('page swipe', () => {
@@ -43,5 +43,13 @@ describe('active shift notification', () => {
     expect(n).toMatchObject({ startTs: 5000, breakMin: 30, title: 'Shift active · Prius' })
     expect(n!.text).toContain('30m break')
     expect(n!.text).toContain('Uber, Lyft')
+  })
+  it('schedules the end-shift reminder after 10 h of shift length by default, later by breaks', () => {
+    const n = shiftNotice([shift('b', 5000, null, 30)], () => 'Prius')
+    expect(n!.remindAt).toBe(5000 + 30 * 60_000 + 10 * 3_600_000)
+    expect(endReminderAt({ startTs: 0, breakMin: 0 }, 8)).toBe(8 * 3_600_000)
+  })
+  it('sends no reminder time when the reminder is off', () => {
+    expect(shiftNotice([shift('a', 1000, null)], () => 'Prius', 0)!.remindAt).toBe(0)
   })
 })

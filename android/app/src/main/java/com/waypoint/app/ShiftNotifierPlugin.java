@@ -1,6 +1,7 @@
 package com.waypoint.app;
 
 import android.Manifest;
+import android.app.AlarmManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -85,6 +86,7 @@ public class ShiftNotifierPlugin extends Plugin {
                 .setColor(0xFF15803D)
                 .setContentIntent(tap);
             NotificationManagerCompat.from(c).notify(ID, b.build());
+            scheduleReminder(c, call.getLong("remindAt", 0L), startTs, breakMin == null ? 0 : breakMin);
             JSObject r = new JSObject();
             r.put("shown", true);
             call.resolve(r);
@@ -99,7 +101,36 @@ public class ShiftNotifierPlugin extends Plugin {
 
     @PluginMethod
     public void clear(PluginCall call) {
-        NotificationManagerCompat.from(getContext()).cancel(ID);
+        Context c = getContext();
+        NotificationManagerCompat.from(c).cancel(ID);
+        c.getSystemService(AlarmManager.class).cancel(reminderIntent(c, 0));
+        NotificationManagerCompat.from(c).cancel(ShiftReminderReceiver.ID);
         call.resolve();
+    }
+
+    private static PendingIntent reminderIntent(Context c, int hours) {
+        Intent i = new Intent(c, ShiftReminderReceiver.class).putExtra(ShiftReminderReceiver.EXTRA_HOURS, hours);
+        return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /**
+     * Sets (or replaces) the alarm for the end-shift reminder. An inexact alarm is enough:
+     * it needs no special permission and a few minutes' slack doesn't matter here.
+     * A time already past is left alone so reopening the app doesn't repeat the reminder.
+     */
+    private static void scheduleReminder(Context c, Long remindAt, long startTs, int breakMin) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        long at = remindAt == null ? 0 : remindAt;
+        if (at <= 0) {
+            am.cancel(reminderIntent(c, 0));
+            NotificationManagerCompat.from(c).cancel(ShiftReminderReceiver.ID);
+            return;
+        }
+        if (at <= System.currentTimeMillis()) return;
+        int hours = (int) Math.round((at - startTs - breakMin * 60_000L) / 3_600_000.0);
+        // A later time (a break was added) replaces any reminder already showing.
+        NotificationManagerCompat.from(c).cancel(ShiftReminderReceiver.ID);
+        if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, reminderIntent(c, hours));
+        else am.set(AlarmManager.RTC_WAKEUP, at, reminderIntent(c, hours));
     }
 }

@@ -95,6 +95,7 @@ export interface Actions {
   setRate: (rate: number) => void
   setUnit: (unit: Unit) => void
   setTheme: (theme: ThemeMode) => void
+  setEndReminderH: (hours: number) => void
   finishOnboarding: () => void
   loadDemo: () => void
   clearAll: () => void
@@ -300,6 +301,7 @@ export const useStore = create<AppData & Actions>()(
           return { settings: { ...s.settings, unit, rate: Math.round(converted * 1000) / 1000 } }
         }),
       setTheme: (theme) => set((s) => ({ settings: { ...s.settings, theme } })),
+      setEndReminderH: (endReminderH) => set((s) => ({ settings: { ...s.settings, endReminderH } })),
       finishOnboarding: () => set({ onboarded: true }),
 
       loadDemo: () => set({ ...demoData(), settings: get().settings }),

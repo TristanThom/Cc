@@ -37,6 +37,9 @@
                 android:resource="@xml/offer_capture_service" />
         </service>
 
+        <!-- Posts the end-shift reminder when its alarm fires. -->
+        <receiver android:name=".ShiftReminderReceiver" android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

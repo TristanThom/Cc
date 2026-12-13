@@ -110,6 +110,8 @@ export interface Settings {
   unit: Unit
   /** Missing in data saved before dark mode existed; treated as "system". */
   theme?: ThemeMode
+  /** Hours of shift length (breaks taken out) before an "end your shift?" reminder; 0 = off. Missing = 10. */
+  endReminderH?: number
   /** Screenshot imports add tips as their own entry, separate from the platform total. */
   splitTips?: boolean
   /** The import review points out what the screenshots did not include. Off once the driver hides it. */
