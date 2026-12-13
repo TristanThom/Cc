@@ -88,6 +88,17 @@ workflow write access, and the run failed to start.
   shift running asks to start one (at most every 2 h), and no offers for `settings.idleMin`
   (default 45; an accepted ride counts as busy for its pickup + trip time) asks "done
   driving?". They only ask, because a shift needs an odometer reading. Not yet tried on a phone.
+- Earnings goals (Dec 2026, same branch): `AppData.goals` (`src/lib/goals.ts`) holds separate
+  earnings and net goals per year ("2027"), month ("2027-01") and pay-week day (4 AM to 4 AM
+  Eastern). A week's goal is the sum of its days. Status compares the total with the goal for
+  the days already finished (month and year spread evenly by day): at or above is green, at
+  least 85% yellow, below that red. It uses the Home totals, which are the selected vehicle's.
+  `settings.goalsOn` (default on) turns colors and prompts off; then Net is teal and Earnings
+  white. Prompts: a Home card (current year/month/week missing, or the next one Sunday 6 PM,
+  month's last day 6 PM, Dec 31 6 PM, Eastern), a sign-up step, and phone reminders
+  (`GoalPrompts.java`, the same evenings in the phone's local time; the app sends which
+  upcoming periods are planned). Alarms are re-set each time the app opens; a reboot drops
+  them until then. Older backups load with no goals. Not yet tried on a phone.
 
 ## Offer tracking (accessibility service)
 

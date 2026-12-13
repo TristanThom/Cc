@@ -63,6 +63,7 @@ export const emptyData = (): AppData => ({
   maint: [],
   stats: [],
   settings: { rate: 0.7, unit: 'mi', theme: 'system' },
+  goals: { year: {}, month: {}, day: {}, skipped: [] },
   onboarded: false,
   isDemo: false,
 })

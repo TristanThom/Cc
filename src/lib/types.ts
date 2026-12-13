@@ -116,6 +116,8 @@ export interface Settings {
   shiftPrompts?: boolean
   /** Minutes with no offers during a shift before asking "done driving?". Missing = 45. */
   idleMin?: number
+  /** Earnings goals, their on-track colors and planning prompts. Missing = on. */
+  goalsOn?: boolean
   /** Screenshot imports add tips as their own entry, separate from the platform total. */
   splitTips?: boolean
   /** The import review points out what the screenshots did not include. Off once the driver hides it. */
@@ -142,6 +144,25 @@ export interface CardPrefs {
  */
 export type FuelSplit = 'ratio' | 'business' | 'none'
 
+/** A target in dollars: what to make (earnings, before expenses) and what to keep (net). */
+export interface GoalAmount {
+  earn?: number
+  net?: number
+}
+
+/**
+ * Earnings goals. Keys are Eastern-time dates: year "2027", month "2027-01", and pay-week day
+ * "2026-12-14" (the day running 4 AM to 4 AM Eastern, like the pay week). A week's goal is the
+ * sum of its seven day goals, planned each Sunday evening.
+ */
+export interface Goals {
+  year: Record<string, GoalAmount>
+  month: Record<string, GoalAmount>
+  day: Record<string, GoalAmount>
+  /** Planning prompts the driver dismissed, e.g. "y2027", "m2027-01", "w2026-12-14". */
+  skipped: string[]
+}
+
 export interface AppData {
   vehicles: Vehicle[]
   activeVehicleId: string | null
@@ -152,6 +173,8 @@ export interface AppData {
   maint: MaintItem[]
   stats: PlatformStat[]
   settings: Settings
+  /** Missing in data saved before goals existed. */
+  goals?: Goals
   onboarded: boolean
   isDemo: boolean
 }

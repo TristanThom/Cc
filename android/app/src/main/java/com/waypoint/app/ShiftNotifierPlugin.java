@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -114,6 +115,20 @@ public class ShiftNotifierPlugin extends Plugin {
     @PluginMethod
     public void configurePrompts(PluginCall call) {
         ShiftPrompts.configure(getContext(), call.getBoolean("enabled", true), call.getInt("idleMin", 45));
+        call.resolve();
+    }
+
+    /** Goal-planning reminders: on/off and which upcoming periods already have goals. */
+    @PluginMethod
+    public void configureGoalPrompts(PluginCall call) {
+        String[] done = new String[0];
+        try {
+            JSArray arr = call.getArray("doneKeys");
+            if (arr != null) done = arr.<String>toList().toArray(new String[0]);
+        } catch (Exception ignored) {
+            // Bad list: treat nothing as planned, so reminders still come.
+        }
+        GoalPrompts.configure(getContext(), call.getBoolean("enabled", true), done);
         call.resolve();
     }
 

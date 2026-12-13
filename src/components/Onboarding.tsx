@@ -1,4 +1,6 @@
-import { ArrowLeft, ArrowRight, Gauge, Play, Route, ShieldCheck, UserRound } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Gauge, Play, Route, ShieldCheck, Target, UserRound } from 'lucide-react'
+import { yearKey } from '../lib/goals'
+import { GoalsEditor } from './GoalsSheet'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { currentOdo, fmtRate, num } from '../lib/engine'
@@ -7,7 +9,8 @@ import { PlatformGrid } from '../tabs/Home'
 import { VehicleFields } from '../tabs/Settings'
 import { Btn, cx, ErrorText } from './ui'
 
-const STEPS = ['Vehicle', 'Platforms', 'Start']
+const STEPS = ['Vehicle', 'Platforms', 'Goals', 'Start']
+const LAST = STEPS.length - 1
 
 export default function Onboarding() {
   const { unit, rate } = useStore((s) => s.settings)
@@ -61,8 +64,8 @@ export default function Onboarding() {
       <div className="mb-1 flex items-center gap-2 text-2xl font-black">
         <span className="num rounded-lg bg-brand px-2 py-0.5 text-amber">00</span> Welcome to Waypoint
       </div>
-      <p className="text-sm font-semibold text-ink-2">Three quick steps and every mile is accounted for.</p>
-      <ol className="my-4 grid grid-cols-3 gap-2" aria-label="Setup progress">
+      <p className="text-sm font-semibold text-ink-2">A few quick steps and every mile is accounted for.</p>
+      <ol className="my-4 grid grid-cols-4 gap-2" aria-label="Setup progress">
         {STEPS.map((s, i) => (
           <li key={s} aria-current={i === step ? 'step' : undefined} className={cx('rounded-xl border-2 border-ink px-2 py-2 text-center text-xs font-extrabold', i < step ? 'bg-go-dark text-white' : i === step ? 'bg-amber text-brand' : 'bg-surface text-ink-2')}>
             <span className="num">{i + 1}.</span> {s}
@@ -95,6 +98,17 @@ export default function Onboarding() {
               </>
             )}
             {step === 2 && (
+              <>
+                <h2 className="flex items-center gap-2 text-lg font-black">
+                  <Target size={22} strokeWidth={2.5} /> Your earnings goals
+                </h2>
+                <p className="text-sm font-semibold text-ink-2">
+                  Optional. Set what you want to make and keep, and Home shows green when you're on track, yellow when you're slipping and red when you're behind. You can change them any time, or turn goals off in Settings.
+                </p>
+                <GoalsEditor focus={{ kind: 'year', key: yearKey(Date.now()) }} saveLabel="Save and continue" onSaved={() => go(3)} />
+              </>
+            )}
+            {step === LAST && (
               <>
                 <h2 className="flex items-center gap-2 text-lg font-black">
                   <Route size={22} strokeWidth={2.5} /> How continuous tracking works
@@ -130,7 +144,7 @@ export default function Onboarding() {
       </div>
 
       <div className="mt-4 space-y-2">
-        {step < 2 ? (
+        {step < LAST ? (
           <div className="flex gap-2">
             {step > 0 && (
               <Btn big onClick={() => go(step - 1)} aria-label="Back">
@@ -138,13 +152,13 @@ export default function Onboarding() {
               </Btn>
             )}
             <Btn tone="amber" big className="flex-1" onClick={next}>
-              Continue <ArrowRight size={22} strokeWidth={3} />
+              {step === 2 ? 'Skip for now' : 'Continue'} <ArrowRight size={22} strokeWidth={3} />
             </Btn>
           </div>
         ) : (
           <>
             <div className="flex gap-2">
-              <Btn big onClick={() => go(1)} aria-label="Back">
+              <Btn big onClick={() => go(LAST - 1)} aria-label="Back">
                 <ArrowLeft size={22} strokeWidth={3} />
               </Btn>
               <Btn tone="amber" big className="flex-1" onClick={() => finish(true)}>

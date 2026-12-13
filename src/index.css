@@ -26,6 +26,7 @@
   --color-tile: #eef2f6;
   --color-end: #dc2626;
   --color-on-end: #ffffff;
+  --color-warn-text: #b45309;
   /* Fixed dark used for the logo, odometer drum and text on amber; never flips. */
   --color-brand: #0f172a;
   --color-hard-shadow: #0f172a;
@@ -63,6 +64,7 @@
     --color-tile: #151b23;
     --color-end: #f87171;
     --color-on-end: #2a0a0a;
+    --color-warn-text: #fbbf24;
   }
 }
 html,

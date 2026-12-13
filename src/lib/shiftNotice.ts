@@ -1,6 +1,7 @@
 import { registerPlugin } from '@capacitor/core'
 import { useEffect } from 'react'
 import { fmtTime } from './engine'
+import { upcomingDone } from './goals'
 import { isNative } from './native'
 import { useStore } from './store'
 import type { Shift } from './types'
@@ -10,6 +11,7 @@ interface ShiftNotifierPlugin {
   show(o: { startTs: number; breakMin: number; title: string; text: string; remindAt: number }): Promise<{ shown: boolean }>
   clear(): Promise<void>
   configurePrompts(o: { enabled: boolean; idleMin: number }): Promise<void>
+  configureGoalPrompts(o: { enabled: boolean; doneKeys: string[] }): Promise<void>
 }
 
 /** Defaults for the offer-based shift suggestions. */
@@ -69,4 +71,15 @@ export function useShiftNotification() {
     if (!isNative) return
     ShiftNotifier.configurePrompts({ enabled: prompts, idleMin }).catch(() => {})
   }, [prompts, idleMin])
+
+  // Goal-planning reminders (Sunday, month's end, Dec 31) also run with the app closed.
+  // The phone skips any upcoming period that already has goals; the day changing re-sends.
+  const goals = useStore((s) => s.goals)
+  const goalsOn = useStore((s) => s.settings.goalsOn ?? true)
+  const today = new Date().toDateString()
+  const doneKeys = upcomingDone(goals, Date.now()).doneKeys.join(',')
+  useEffect(() => {
+    if (!isNative) return
+    ShiftNotifier.configureGoalPrompts({ enabled: goalsOn, doneKeys: doneKeys ? doneKeys.split(',') : [] }).catch(() => {})
+  }, [goalsOn, doneKeys, today])
 }

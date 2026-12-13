@@ -1,5 +1,6 @@
 import { DEFAULT_END_REMINDER_H, DEFAULT_IDLE_MIN, IDLE_CHOICES } from '../lib/shiftNotice'
-import { BellRing, Car, Check, DatabaseBackup, Download, FlaskConical, ImageUp, Moon, Pencil, Plus, Smartphone, Trash2, Upload } from 'lucide-react'
+import { GoalsSheet } from '../components/GoalsSheet'
+import { BellRing, Car, Target, Check, DatabaseBackup, Download, FlaskConical, ImageUp, Moon, Pencil, Plus, Smartphone, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Btn, Card, Confirm, cx, ErrorText, Field, inputCls, Segmented, Sheet } from '../components/ui'
 import { currentOdo, defaultRate, fmtRate, num } from '../lib/engine'
@@ -17,8 +18,10 @@ export default function Settings() {
   const shifts = useStore((s) => s.shifts)
   const settings = useStore((s) => s.settings)
   const prompts = settings.shiftPrompts ?? true
+  const goalsOn = settings.goalsOn ?? true
+  const [goalsOpen, setGoalsOpen] = useState(false)
   const idleMin = settings.idleMin ?? DEFAULT_IDLE_MIN
-  const { selectVehicle, deleteVehicle, setRate, setUnit, setTheme, setEndReminderH, setShiftPrompts, setSplitTips, setImportHints, setKeepImports, loadDemo, clearAll, restore } = useStore.getState()
+  const { selectVehicle, deleteVehicle, setRate, setUnit, setTheme, setEndReminderH, setShiftPrompts, setGoalsOn, setSplitTips, setImportHints, setKeepImports, loadDemo, clearAll, restore } = useStore.getState()
   const [form, setForm] = useState<{ v: Vehicle | null; key: number }>({ v: null, key: 0 })
   const [formOpen, setFormOpen] = useState(false)
   const [del, setDel] = useState<Vehicle | null>(null)
@@ -140,6 +143,27 @@ export default function Settings() {
               options={IDLE_CHOICES.map((m) => ({ value: String(m), label: m < 60 ? `${m} min` : m === 60 ? '1 h' : '1.5 h' }))}
             />
           )}
+        </Card>
+
+        <Card className="space-y-3 p-4">
+          <h2 className="flex items-center gap-2 text-base font-black">
+            <Target size={20} strokeWidth={2.5} /> Goals
+          </h2>
+          <label className="flex min-h-12 items-center justify-between gap-3 text-sm font-extrabold">
+            <span>
+              Earnings goals
+              <span className="block text-xs font-semibold text-ink-2">
+                Home colors Earnings and Net green when you're on track, yellow at risk, red behind. You're asked to plan daily goals Sunday evening, the month on its last evening, and the year on Dec 31. Off: Net shows green and Earnings white.
+              </span>
+            </span>
+            <input type="checkbox" className="size-7 shrink-0 accent-[#0d9488]" checked={goalsOn} onChange={(e) => setGoalsOn(e.target.checked)} />
+          </label>
+          {goalsOn && (
+            <Btn tone="accent" className="w-full" onClick={() => setGoalsOpen(true)}>
+              <Target size={20} strokeWidth={2.5} /> Set goals
+            </Btn>
+          )}
+          <GoalsSheet open={goalsOpen} onClose={() => setGoalsOpen(false)} />
         </Card>
 
         <Card className="space-y-1 p-4">

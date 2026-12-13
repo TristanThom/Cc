@@ -4,7 +4,7 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import { defaultMaint, demoData, emptyData, nextSwatch, uid } from './defaults'
 import { DATA_VERSION, upgradeLists } from './migrate'
 import { activeShiftOf, adjustBreaks, chainFloor, currentOdo, defaultRate, fmtDate, fmtTime, KM_PER_MI, shiftBounds } from './engine'
-import type { AppData, CardPrefs, Category, FuelSplit, MaintItem, Platform, PlatformStat, Shift, ThemeMode, Txn, TxnType, Unit, Vehicle } from './types'
+import type { AppData, CardPrefs, Category, FuelSplit, GoalAmount, Goals, MaintItem, Platform, PlatformStat, Shift, ThemeMode, Txn, TxnType, Unit, Vehicle } from './types'
 
 /* ----------------------------- toasts ----------------------------- */
 
@@ -97,6 +97,10 @@ export interface Actions {
   setTheme: (theme: ThemeMode) => void
   setEndReminderH: (hours: number) => void
   setShiftPrompts: (on: boolean, idleMin: number) => void
+  setGoalsOn: (on: boolean) => void
+  /** Saves goals: undefined/0 amounts clear that goal. */
+  saveGoals: (g: { year?: [string, GoalAmount]; month?: [string, GoalAmount]; days?: Record<string, GoalAmount> }) => void
+  skipGoalPrompt: (skipKey: string) => void
   finishOnboarding: () => void
   loadDemo: () => void
   clearAll: () => void
@@ -304,6 +308,39 @@ export const useStore = create<AppData & Actions>()(
       setTheme: (theme) => set((s) => ({ settings: { ...s.settings, theme } })),
       setEndReminderH: (endReminderH) => set((s) => ({ settings: { ...s.settings, endReminderH } })),
       setShiftPrompts: (shiftPrompts, idleMin) => set((s) => ({ settings: { ...s.settings, shiftPrompts, idleMin } })),
+      setGoalsOn: (goalsOn) => set((s) => ({ settings: { ...s.settings, goalsOn } })),
+      saveGoals: ({ year, month, days }) =>
+        set((s) => {
+          const g = s.goals ?? { year: {}, month: {}, day: {}, skipped: [] }
+          const clean = (a: GoalAmount): GoalAmount | undefined => {
+            const out: GoalAmount = {}
+            if ((a.earn ?? 0) > 0) out.earn = Math.round(a.earn! * 100) / 100
+            if ((a.net ?? 0) > 0) out.net = Math.round(a.net! * 100) / 100
+            return out.earn || out.net ? out : undefined
+          }
+          const put = (rec: Record<string, GoalAmount>, key: string, a: GoalAmount) => {
+            const next = { ...rec }
+            const c = clean(a)
+            if (c) next[key] = c
+            else delete next[key]
+            return next
+          }
+          let day = g.day
+          for (const [k, a] of Object.entries(days ?? {})) day = put(day, k, a)
+          return {
+            goals: {
+              ...g,
+              year: year ? put(g.year, year[0], year[1]) : g.year,
+              month: month ? put(g.month, month[0], month[1]) : g.month,
+              day,
+            },
+          }
+        }),
+      skipGoalPrompt: (skipKey) =>
+        set((s) => {
+          const g = s.goals ?? { year: {}, month: {}, day: {}, skipped: [] }
+          return g.skipped.includes(skipKey) ? {} : { goals: { ...g, skipped: [...g.skipped, skipKey].slice(-60) } }
+        }),
       finishOnboarding: () => set({ onboarded: true }),
 
       loadDemo: () => set({ ...demoData(), settings: get().settings }),
@@ -332,6 +369,7 @@ export const useStore = create<AppData & Actions>()(
           platforms: arr(d.platforms, base.platforms),
           categories: lists.categories,
           settings: { ...base.settings, ...(d.settings ?? {}) },
+          goals: cleanGoals(d.goals),
           onboarded: vehicles.length > 0,
           isDemo: false,
         })
@@ -355,8 +393,28 @@ export const useStore = create<AppData & Actions>()(
 /** Plain serialisable snapshot of the persisted data (no actions). */
 export function snapshot(): AppData {
   const s = useStore.getState()
-  const { vehicles, activeVehicleId, shifts, platforms, txns, categories, maint, stats, settings, onboarded, isDemo } = s
-  return { vehicles, activeVehicleId, shifts, platforms, txns, categories, maint, stats: stats ?? [], settings, onboarded, isDemo }
+  const { vehicles, activeVehicleId, shifts, platforms, txns, categories, maint, stats, settings, goals, onboarded, isDemo } = s
+  return { vehicles, activeVehicleId, shifts, platforms, txns, categories, maint, stats: stats ?? [], settings, goals, onboarded, isDemo }
+}
+
+/** Goals from a backup: keeps only well-formed entries; older backups have none. */
+function cleanGoals(raw: unknown): Goals {
+  const out: Goals = { year: {}, month: {}, day: {}, skipped: [] }
+  if (!raw || typeof raw !== 'object') return out
+  const r = raw as Partial<Goals>
+  for (const k of ['year', 'month', 'day'] as const) {
+    const rec = r[k]
+    if (!rec || typeof rec !== 'object') continue
+    for (const [key, a] of Object.entries(rec)) {
+      if (!a || typeof a !== 'object') continue
+      const v: GoalAmount = {}
+      if (Number.isFinite(a.earn) && a.earn! > 0) v.earn = a.earn
+      if (Number.isFinite(a.net) && a.net! > 0) v.net = a.net
+      if (v.earn || v.net) out[k][key] = v
+    }
+  }
+  if (Array.isArray(r.skipped)) out.skipped = r.skipped.filter((x) => typeof x === 'string')
+  return out
 }
 
 export const useVehicle = (): Vehicle | undefined =>

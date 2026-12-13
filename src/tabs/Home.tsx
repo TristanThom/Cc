@@ -1,12 +1,70 @@
-import { Check, CheckCheck, ChevronRight, Flag, Gauge, Play, Plus, Rocket, Square, Trash2 } from 'lucide-react'
+import { Check, CheckCheck, ChevronRight, Flag, Gauge, Play, Plus, Rocket, Square, Target, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { BreakStepper, Btn, cx, ErrorText, Field, inputCls, Keypad, OdometerDrum, PhotoInput, Segmented, Sheet, Swatches } from '../components/ui'
 import { SWATCHES } from '../lib/defaults'
 import { activeShiftOf, buildLedger, chainFloor, currentOdo, fmtClock, fmtDuration, fmtTime, grossMinutes, mileTotals, money, moneyTotals, num, periodFor, shiftLengthMin, toLocalInput, weekLabel, yearPeriod, type Period } from '../lib/engine'
+import { duePrompt, goalProgress, type GoalLine, type GoalStatus } from '../lib/goals'
+import { GoalsSheet, type GoalFocus } from '../components/GoalsSheet'
 import { toast, useNow, useStore, useVehicle } from '../lib/store'
 import type { Shift, Vehicle } from '../lib/types'
 
 type OdoMode = 'check' | 'start' | 'end'
+
+const STATUS_CLS: Record<GoalStatus, string> = { on: 'text-accent-text', risk: 'text-warn-text', behind: 'text-stop-text' }
+const STATUS_TEXT: Record<GoalStatus, string> = { on: 'On track', risk: 'At risk', behind: 'Behind' }
+
+/** A tile's label, with the goal status beside it when there is a goal. */
+function TileLabel({ text, line }: { text: string; line: GoalLine | null }) {
+  return (
+    <div className="flex items-center justify-between gap-2 text-xs font-bold text-ink-2">
+      <span>{text}</span>
+      {line && <span className={STATUS_CLS[line.status]}>{STATUS_TEXT[line.status]}</span>}
+    </div>
+  )
+}
+
+/** "of $1,400 goal" under a figure that has a goal. */
+function GoalLine({ line }: { line: GoalLine | null }) {
+  if (!line) return null
+  return (
+    <div className="num mt-1 text-xs text-ink-2" style={{ fontWeight: 500 }}>
+      of {money(line.goal)} goal
+    </div>
+  )
+}
+
+/** On Home when it's time to plan goals (and goals are on): set them now or skip. */
+function GoalPromptCard({ onOpen }: { onOpen: (f: GoalFocus) => void }) {
+  const goals = useStore((s) => s.goals)
+  const goalsOn = useStore((s) => s.settings.goalsOn ?? true)
+  const skip = useStore((s) => s.skipGoalPrompt)
+  const now = useNow(60_000)
+  const p = goalsOn ? duePrompt(goals, now) : null
+  if (!p) return null
+  const title = p.kind === 'year' ? `Set your ${p.label} goals` : p.kind === 'month' ? `Set your goals for ${p.label}` : `Plan your daily goals`
+  const sub =
+    p.kind === 'week'
+      ? `${p.label}: what you want to make each day, so you can see if you're on track.`
+      : p.kind === 'month'
+        ? 'Your earnings and net targets for the month.'
+        : 'Your earnings and net targets for the year. They reset January 1.'
+  return (
+    <section className="rounded-2xl bg-tile p-4">
+      <h2 className="flex items-center gap-2 text-base font-black">
+        <Target size={20} strokeWidth={2.5} className="text-accent-text" /> {title}
+      </h2>
+      <p className="mt-1 text-sm font-semibold text-ink-2">{sub}</p>
+      <div className="mt-3 flex gap-2">
+        <button type="button" onClick={() => onOpen({ kind: p.kind, key: p.key })} className="min-h-12 flex-1 rounded-xl bg-accent font-extrabold text-on-accent active:opacity-85">
+          Set goals
+        </button>
+        <button type="button" onClick={() => skip(p.skipKey)} className="min-h-12 rounded-xl bg-bg-2 px-4 font-extrabold text-ink-2 active:opacity-85">
+          Not now
+        </button>
+      </div>
+    </section>
+  )
+}
 
 /** "$1,234.56" with the cents set smaller, for headline money figures. */
 function Money({ value }: { value: number }) {
@@ -25,6 +83,7 @@ export default function Home() {
   const v = useVehicle()
   const shifts = useStore((s) => s.shifts)
   const [sheet, setSheet] = useState<OdoMode | null>(null)
+  const [goalFocus, setGoalFocus] = useState<GoalFocus | null>(null)
   if (!v) return null
   const active = activeShiftOf(shifts, v.id)
   const odo = currentOdo(v, shifts)
@@ -33,6 +92,7 @@ export default function Home() {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       {!hasShifts && <SetupGuide odo={odo} onStart={() => setSheet('start')} />}
+      {!active && <GoalPromptCard onOpen={setGoalFocus} />}
 
       {active ? (
         <ActiveShiftBar shift={active} odo={odo} onEnd={() => setSheet('end')} onOdo={() => setSheet('check')} />
@@ -70,6 +130,7 @@ export default function Home() {
       )}
 
       <OdoSheet mode={sheet} setMode={setSheet} vehicle={v} active={active} />
+      <GoalsSheet open={!!goalFocus} focus={goalFocus ?? undefined} onClose={() => setGoalFocus(null)} />
     </div>
   )
 }
@@ -164,6 +225,12 @@ function PeriodSummary({ vehicle }: { vehicle: Vehicle }) {
   const period: Period = range === 'year' ? yearPeriod(now) : periodFor(range, now)
   const t = mileTotals(ledger, period, now)
   const m = moneyTotals(txns, vehicle.id, period)
+  const goals = useStore((s) => s.goals)
+  const goalsOn = useStore((s) => s.settings.goalsOn ?? true)
+  const prog = goalsOn ? goalProgress(goals, period, now, { earn: m.income, net: m.net }) : { earn: null, net: null }
+  // With a goal, a number's color says whether it's on pace; without one, net is the green hero.
+  const netCls = prog.net ? STATUS_CLS[prog.net.status] : m.net < 0 ? 'text-stop-text' : 'text-accent-text'
+  const earnCls = prog.earn ? STATUS_CLS[prog.earn.status] : 'text-ink'
   return (
     <section className="space-y-3">
       <div>
@@ -179,10 +246,13 @@ function PeriodSummary({ vehicle }: { vehicle: Vehicle }) {
         />
       </div>
       <div className="rounded-2xl bg-tile p-4">
-        <div className="text-xs font-bold text-ink-2">Net earnings</div>
+        <TileLabel text="Net earnings" line={prog.net} />
         <div className="mt-1 flex items-end justify-between gap-3">
-          <div className={cx('num text-[2.75rem] leading-none', m.net < 0 && 'text-stop-text')}>
-            <Money value={m.net} />
+          <div>
+            <div className={cx('num text-[2.75rem] leading-none', netCls)}>
+              <Money value={m.net} />
+            </div>
+            <GoalLine line={prog.net} />
           </div>
           <div className="shrink-0 space-y-1 text-right text-xs font-bold text-ink-2">
             <div>
@@ -198,10 +268,11 @@ function PeriodSummary({ vehicle }: { vehicle: Vehicle }) {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl bg-tile p-4">
-          <div className="text-xs font-bold text-ink-2">Earnings</div>
-          <div className="num mt-1 text-3xl text-accent-text">
+          <TileLabel text="Earnings" line={prog.earn} />
+          <div className={cx('num mt-1 text-3xl', earnCls)}>
             <Money value={m.income} />
           </div>
+          <GoalLine line={prog.earn} />
         </div>
         <div className="rounded-2xl bg-tile p-4">
           <div className="text-xs font-bold text-ink-2">Expenses</div>
