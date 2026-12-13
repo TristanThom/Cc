@@ -8,6 +8,19 @@ import type { Shift, Vehicle } from '../lib/types'
 
 type OdoMode = 'check' | 'start' | 'end'
 
+/** "$1,234.56" with the cents set smaller, for headline money figures. */
+function Money({ value }: { value: number }) {
+  const s = money(value)
+  const i = s.lastIndexOf('.')
+  if (i < 0) return <>{s}</>
+  return (
+    <>
+      {s.slice(0, i)}
+      <span className="cents">{s.slice(i)}</span>
+    </>
+  )
+}
+
 export default function Home() {
   const v = useVehicle()
   const shifts = useStore((s) => s.shifts)
@@ -33,7 +46,7 @@ export default function Home() {
           <span className="flex items-center gap-1.5 text-xs font-bold text-ink-2">
             <Gauge size={14} strokeWidth={2.5} /> Odometer
           </span>
-          <span className="num text-[clamp(2.75rem,15vw,4rem)] font-black leading-none tracking-tight">{num(odo)}</span>
+          <span className="num text-[clamp(2.75rem,15vw,4rem)] leading-none">{num(odo)}</span>
           <span className="flex items-center gap-1 text-sm font-bold text-accent-text">
             Tap to update <ChevronRight size={16} strokeWidth={2.5} />
           </span>
@@ -163,29 +176,33 @@ function PeriodSummary({ vehicle }: { vehicle: Vehicle }) {
       </div>
       <div className="rounded-2xl bg-tile p-4">
         <div className="text-xs font-bold text-ink-2">Net earnings</div>
-        <div className={cx('num mt-1 text-4xl font-black', m.net < 0 && 'text-stop-text')}>{money(m.net)}</div>
-        <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
+        <div className={cx('num mt-1 text-[2.75rem] leading-none', m.net < 0 && 'text-stop-text')}>
+          <Money value={m.net} />
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3">
           <div>
             <div className="text-xs font-bold text-ink-2">Earnings</div>
-            <div className="num mt-0.5 text-xl font-black text-accent-text">{money(m.income)}</div>
+            <div className="num mt-0.5 text-xl text-accent-text">{money(m.income)}</div>
           </div>
           <div>
             <div className="text-xs font-bold text-ink-2">Expenses</div>
-            <div className="num mt-0.5 text-xl font-black text-stop-text">{money(m.expense)}</div>
+            <div className="num mt-0.5 text-xl text-stop-text">{money(m.expense)}</div>
           </div>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl bg-tile p-4">
           <div className="text-xs font-bold text-ink-2">Business miles</div>
-          <div className="num mt-1 text-3xl font-black">
+          <div className="num mt-1 text-3xl">
             {num(t.business)}
-            <span className="ml-1 text-base text-ink-2">{unit}</span>
+            <span className="unit ml-1">{unit}</span>
           </div>
         </div>
         <div className="rounded-2xl bg-tile p-4">
           <div className="text-xs font-bold text-ink-2">Est. tax write-off</div>
-          <div className="num mt-1 text-3xl font-black text-accent-text">{money(t.business * rate)}</div>
+          <div className="num mt-1 text-3xl text-accent-text">
+            <Money value={t.business * rate} />
+          </div>
         </div>
       </div>
       <p className="px-1 text-xs font-bold text-ink-2">{period.mode === 'week' ? weekLabel(period) : period.label}</p>
