@@ -96,6 +96,7 @@ export interface Actions {
   setUnit: (unit: Unit) => void
   setTheme: (theme: ThemeMode) => void
   setEndReminderH: (hours: number) => void
+  setShiftPrompts: (on: boolean, idleMin: number) => void
   finishOnboarding: () => void
   loadDemo: () => void
   clearAll: () => void
@@ -302,6 +303,7 @@ export const useStore = create<AppData & Actions>()(
         }),
       setTheme: (theme) => set((s) => ({ settings: { ...s.settings, theme } })),
       setEndReminderH: (endReminderH) => set((s) => ({ settings: { ...s.settings, endReminderH } })),
+      setShiftPrompts: (shiftPrompts, idleMin) => set((s) => ({ settings: { ...s.settings, shiftPrompts, idleMin } })),
       finishOnboarding: () => set({ onboarded: true }),
 
       loadDemo: () => set({ ...demoData(), settings: get().settings }),

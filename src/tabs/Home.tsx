@@ -35,7 +35,7 @@ export default function Home() {
       {!hasShifts && <SetupGuide odo={odo} onStart={() => setSheet('start')} />}
 
       {active ? (
-        <ActiveShiftBar shift={active} odo={odo} onOdo={() => setSheet('check')} />
+        <ActiveShiftBar shift={active} odo={odo} onEnd={() => setSheet('end')} onOdo={() => setSheet('check')} />
       ) : (
         <button
           type="button"
@@ -55,17 +55,10 @@ export default function Home() {
 
       <PeriodSummary vehicle={v} />
 
-      {/* Thumb zone: the shift button stays pinned just above the tab bar while scrolling. */}
-      <div className="sticky bottom-0 z-10 -mx-4 bg-gradient-to-t from-bg from-75% to-transparent px-4 pb-1 pt-4">
-        {active ? (
-          <button
-            type="button"
-            onClick={() => setSheet('end')}
-            className="flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl bg-end text-2xl font-black text-on-end active:opacity-85"
-          >
-            <Square size={22} strokeWidth={3} fill="currentColor" /> End shift
-          </button>
-        ) : (
+      {/* Off shift, Start shift stays pinned just above the tab bar. During a shift, End shift
+          sits under the timer instead, where it's easy to reach with the phone in a mount. */}
+      {!active && (
+        <div className="sticky bottom-0 z-10 -mx-4 bg-gradient-to-t from-bg from-75% to-transparent px-4 pb-1 pt-4">
           <button
             type="button"
             onClick={() => setSheet('start')}
@@ -73,8 +66,8 @@ export default function Home() {
           >
             <Play size={24} strokeWidth={3} fill="currentColor" /> Start shift
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       <OdoSheet mode={sheet} setMode={setSheet} vehicle={v} active={active} />
     </div>
@@ -117,7 +110,7 @@ function SetupGuide({ odo, onStart }: { odo: number; onStart: () => void }) {
 
 /* ------------------------- Active shift bar ------------------------ */
 
-function ActiveShiftBar({ shift, odo, onOdo }: { shift: Shift; odo: number; onOdo: () => void }) {
+function ActiveShiftBar({ shift, odo, onEnd, onOdo }: { shift: Shift; odo: number; onEnd: () => void; onOdo: () => void }) {
   const now = useNow(1000)
   const bump = useStore((s) => s.bumpBreak)
   const unit = useStore((s) => s.settings.unit)
@@ -139,6 +132,13 @@ function ActiveShiftBar({ shift, odo, onOdo }: { shift: Shift; odo: number; onOd
         </span>
         <span className="max-w-full truncate text-sm font-bold text-ink-2">{shift.platforms.join(' · ') || 'No platform selected'}</span>
       </div>
+      <button
+        type="button"
+        onClick={onEnd}
+        className="flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl bg-end text-2xl font-black text-on-end active:opacity-85"
+      >
+        <Square size={22} strokeWidth={3} fill="currentColor" /> End shift
+      </button>
       <div className="rounded-2xl bg-tile p-2">
         <BreakStepper minutes={shift.breakMin} onBump={(d) => bump(shift.id, d)} />
       </div>

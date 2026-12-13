@@ -53,6 +53,11 @@ final class OfferStore {
         } catch (Exception ignored) {
             // Best-effort; never crash the service over a failed write.
         }
+        try {
+            ShiftPrompts.onOffer(c, o);
+        } catch (Exception ignored) {
+            // A suggestion is never worth crashing offer tracking over.
+        }
     }
 
     /** All stored offers, oldest first, as raw JSON lines. */

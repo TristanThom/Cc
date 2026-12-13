@@ -112,6 +112,10 @@ export interface Settings {
   theme?: ThemeMode
   /** Hours of shift length (breaks taken out) before an "end your shift?" reminder; 0 = off. Missing = 10. */
   endReminderH?: number
+  /** Offer tracking suggests starting/ending a shift. Missing = on. */
+  shiftPrompts?: boolean
+  /** Minutes with no offers during a shift before asking "done driving?". Missing = 45. */
+  idleMin?: number
   /** Screenshot imports add tips as their own entry, separate from the platform total. */
   splitTips?: boolean
   /** The import review points out what the screenshots did not include. Off once the driver hides it. */

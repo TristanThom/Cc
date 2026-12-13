@@ -49,6 +49,14 @@ describe('active shift notification', () => {
     expect(n!.remindAt).toBe(5000 + 30 * 60_000 + 10 * 3_600_000)
     expect(endReminderAt({ startTs: 0, breakMin: 0 }, 8)).toBe(8 * 3_600_000)
   })
+  it('keeps offer-based suggestions on with a 45-minute quiet window unless changed', async () => {
+    const { useStore } = await import('./store')
+    const { DEFAULT_IDLE_MIN } = await import('./shiftNotice')
+    expect(useStore.getState().settings.shiftPrompts ?? true).toBe(true)
+    expect(useStore.getState().settings.idleMin ?? DEFAULT_IDLE_MIN).toBe(45)
+    useStore.getState().setShiftPrompts(false, 60)
+    expect(useStore.getState().settings).toMatchObject({ shiftPrompts: false, idleMin: 60 })
+  })
   it('sends no reminder time when the reminder is off', () => {
     expect(shiftNotice([shift('a', 1000, null)], () => 'Prius', 0)!.remindAt).toBe(0)
   })

@@ -39,6 +39,8 @@
 
         <!-- Posts the end-shift reminder when its alarm fires. -->
         <receiver android:name=".ShiftReminderReceiver" android:exported="false" />
+        <!-- Asks "done driving?" after a stretch with no offers during a shift. -->
+        <receiver android:name=".ShiftPrompts$Receiver" android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

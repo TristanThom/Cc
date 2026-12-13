@@ -87,6 +87,7 @@ public class ShiftNotifierPlugin extends Plugin {
                 .setContentIntent(tap);
             NotificationManagerCompat.from(c).notify(ID, b.build());
             scheduleReminder(c, call.getLong("remindAt", 0L), startTs, breakMin == null ? 0 : breakMin);
+            ShiftPrompts.setShift(c, true, startTs);
             JSObject r = new JSObject();
             r.put("shown", true);
             call.resolve(r);
@@ -105,6 +106,14 @@ public class ShiftNotifierPlugin extends Plugin {
         NotificationManagerCompat.from(c).cancel(ID);
         c.getSystemService(AlarmManager.class).cancel(reminderIntent(c, 0));
         NotificationManagerCompat.from(c).cancel(ShiftReminderReceiver.ID);
+        ShiftPrompts.setShift(c, false, 0);
+        call.resolve();
+    }
+
+    /** Settings for the offer-based start/end shift suggestions. */
+    @PluginMethod
+    public void configurePrompts(PluginCall call) {
+        ShiftPrompts.configure(getContext(), call.getBoolean("enabled", true), call.getInt("idleMin", 45));
         call.resolve();
     }
 

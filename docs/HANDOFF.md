@@ -81,6 +81,13 @@ workflow write access, and the run failed to start.
 - Income entries can carry typed time online (`Txn.onlineMin`). It feeds an app's online
   hourly only for app days no screenshot stat covers, so hours never count twice.
 - Save point before that change: tag `savepoint-2026-12-12-before-income`.
+- Shift reminders (Dec 2026, branch `look/night-dashboard`): an end-shift reminder after N
+  hours of shift length (`settings.endReminderH`, default 10, alarm in
+  `ShiftNotifierPlugin` + `ShiftReminderReceiver`), and offer-based suggestions
+  (`ShiftPrompts.java`): every offer `OfferStore.append` records feeds it; an offer with no
+  shift running asks to start one (at most every 2 h), and no offers for `settings.idleMin`
+  (default 45; an accepted ride counts as busy for its pickup + trip time) asks "done
+  driving?". They only ask, because a shift needs an odometer reading. Not yet tried on a phone.
 
 ## Offer tracking (accessibility service)
 

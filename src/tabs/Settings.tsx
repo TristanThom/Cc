@@ -1,4 +1,4 @@
-import { DEFAULT_END_REMINDER_H } from '../lib/shiftNotice'
+import { DEFAULT_END_REMINDER_H, DEFAULT_IDLE_MIN, IDLE_CHOICES } from '../lib/shiftNotice'
 import { BellRing, Car, Check, DatabaseBackup, Download, FlaskConical, ImageUp, Moon, Pencil, Plus, Smartphone, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Btn, Card, Confirm, cx, ErrorText, Field, inputCls, Segmented, Sheet } from '../components/ui'
@@ -16,7 +16,9 @@ export default function Settings() {
   const activeId = useStore((s) => s.activeVehicleId)
   const shifts = useStore((s) => s.shifts)
   const settings = useStore((s) => s.settings)
-  const { selectVehicle, deleteVehicle, setRate, setUnit, setTheme, setEndReminderH, setSplitTips, setImportHints, setKeepImports, loadDemo, clearAll, restore } = useStore.getState()
+  const prompts = settings.shiftPrompts ?? true
+  const idleMin = settings.idleMin ?? DEFAULT_IDLE_MIN
+  const { selectVehicle, deleteVehicle, setRate, setUnit, setTheme, setEndReminderH, setShiftPrompts, setSplitTips, setImportHints, setKeepImports, loadDemo, clearAll, restore } = useStore.getState()
   const [form, setForm] = useState<{ v: Vehicle | null; key: number }>({ v: null, key: 0 })
   const [formOpen, setFormOpen] = useState(false)
   const [del, setDel] = useState<Vehicle | null>(null)
@@ -98,8 +100,9 @@ export default function Settings() {
 
         <Card className="space-y-3 p-4">
           <h2 className="flex items-center gap-2 text-base font-black">
-            <BellRing size={20} strokeWidth={2.5} /> End-shift reminder
+            <BellRing size={20} strokeWidth={2.5} /> Shift reminders
           </h2>
+          <div className="text-sm font-extrabold">End-shift reminder</div>
           <Segmented
             label="Remind me to end my shift after"
             value={String(settings.endReminderH ?? DEFAULT_END_REMINDER_H)}
@@ -114,6 +117,29 @@ export default function Settings() {
           <p className="text-xs font-semibold text-ink-2">
             A phone notification asks if you're still driving once a shift reaches this length, breaks not counted. It catches a shift you forgot to end, so your miles stay right.
           </p>
+
+          <label className="flex min-h-12 items-center justify-between gap-3 border-t border-line pt-3 text-sm font-extrabold">
+            <span>
+              Suggest from offers
+              <span className="block text-xs font-semibold text-ink-2">
+                With offer tracking on: an Uber or Lyft offer with no shift running asks you to start one, and a quiet stretch during a shift asks if you're done. It only asks; you confirm the odometer.
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              className="size-7 shrink-0 accent-[#0d9488]"
+              checked={prompts}
+              onChange={(e) => setShiftPrompts(e.target.checked, idleMin)}
+            />
+          </label>
+          {prompts && (
+            <Segmented
+              label="Ask if I'm done after no offers for"
+              value={String(idleMin)}
+              onChange={(v) => setShiftPrompts(true, Number(v))}
+              options={IDLE_CHOICES.map((m) => ({ value: String(m), label: m < 60 ? `${m} min` : m === 60 ? '1 h' : '1.5 h' }))}
+            />
+          )}
         </Card>
 
         <Card className="space-y-1 p-4">

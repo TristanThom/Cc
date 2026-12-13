@@ -9,7 +9,12 @@ interface ShiftNotifierPlugin {
   /** remindAt: when to post the "end your shift?" reminder (epoch ms); 0 cancels it. */
   show(o: { startTs: number; breakMin: number; title: string; text: string; remindAt: number }): Promise<{ shown: boolean }>
   clear(): Promise<void>
+  configurePrompts(o: { enabled: boolean; idleMin: number }): Promise<void>
 }
+
+/** Defaults for the offer-based shift suggestions. */
+export const DEFAULT_IDLE_MIN = 45
+export const IDLE_CHOICES = [30, 45, 60, 90] as const
 
 const ShiftNotifier = registerPlugin<ShiftNotifierPlugin>('ShiftNotifier')
 
@@ -56,4 +61,12 @@ export function useShiftNotification() {
     if (key) ShiftNotifier.show(JSON.parse(key)).catch(() => {})
     else ShiftNotifier.clear().catch(() => {})
   }, [key])
+
+  // Offer-based suggestions run on the phone side even with the app closed; keep its settings in step.
+  const prompts = useStore((s) => s.settings.shiftPrompts ?? true)
+  const idleMin = useStore((s) => s.settings.idleMin ?? DEFAULT_IDLE_MIN)
+  useEffect(() => {
+    if (!isNative) return
+    ShiftNotifier.configurePrompts({ enabled: prompts, idleMin }).catch(() => {})
+  }, [prompts, idleMin])
 }
