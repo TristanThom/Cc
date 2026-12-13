@@ -9,8 +9,10 @@ export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Bool
 
 /* ----------------------------- Buttons ---------------------------- */
 
-type Tone = 'amber' | 'go' | 'ink' | 'ghost' | 'danger'
+type Tone = 'accent' | 'end' | 'amber' | 'go' | 'ink' | 'ghost' | 'danger'
 const TONES: Record<Tone, string> = {
+  accent: 'bg-accent text-on-accent border-transparent active:opacity-85',
+  end: 'bg-end text-on-end border-transparent active:opacity-85',
   amber: 'bg-amber text-brand border-ink shadow-hard active:translate-y-[3px] active:shadow-none',
   go: 'bg-go-dark text-white border-ink shadow-hard active:translate-y-[3px] active:shadow-none',
   ink: 'bg-ink text-on-ink border-ink active:bg-ink-2',

@@ -2,7 +2,7 @@ import { Check, CheckCheck, ChevronRight, Flag, Gauge, Play, Plus, Rocket, Squar
 import { useEffect, useMemo, useState } from 'react'
 import { BreakStepper, Btn, cx, ErrorText, Field, inputCls, Keypad, OdometerDrum, PhotoInput, Segmented, Sheet, Swatches } from '../components/ui'
 import { SWATCHES } from '../lib/defaults'
-import { activeShiftOf, buildLedger, chainFloor, currentOdo, fmtClock, fmtDuration, fmtTime, grossMinutes, mileTotals, money, num, periodFor, shiftLengthMin, toLocalInput, weekLabel, yearPeriod, type Period } from '../lib/engine'
+import { activeShiftOf, buildLedger, chainFloor, currentOdo, fmtClock, fmtDuration, fmtTime, grossMinutes, mileTotals, money, moneyTotals, num, periodFor, shiftLengthMin, toLocalInput, weekLabel, yearPeriod, type Period } from '../lib/engine'
 import { toast, useNow, useStore, useVehicle } from '../lib/store'
 import type { Shift, Vehicle } from '../lib/types'
 
@@ -18,43 +18,39 @@ export default function Home() {
   const hasShifts = shifts.some((s) => s.vehicleId === v.id)
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
-      <div className="min-w-0 space-y-4">
-        {!hasShifts && <SetupGuide odo={odo} onStart={() => setSheet('start')} />}
+    <div className="mx-auto max-w-2xl space-y-4">
+      {!hasShifts && <SetupGuide odo={odo} onStart={() => setSheet('start')} />}
 
-        {active ? (
-          <ActiveShiftBar shift={active} odo={odo} onEnd={() => setSheet('end')} onOdo={() => setSheet('check')} />
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={() => setSheet('check')}
-              className="flex w-full flex-col items-center gap-1 rounded-2xl px-4 py-5 active:bg-tile"
-              aria-label={`Current odometer ${num(odo)}. Tap to update or start a shift`}
-            >
-              <span className="flex items-center gap-1.5 text-xs font-bold text-ink-2">
-                <Gauge size={14} strokeWidth={2.5} /> Odometer
-              </span>
-              <span className="num text-[clamp(2.75rem,15vw,4rem)] font-black leading-none">{num(odo)}</span>
-              <span className="flex items-center gap-1 text-sm font-bold text-accent-text">
-                Tap to update <ChevronRight size={16} strokeWidth={2.5} />
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSheet('start')}
-              className="flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-2xl font-black text-on-accent active:opacity-85"
-            >
-              <Play size={24} strokeWidth={3} fill="currentColor" /> Start shift
-            </button>
-          </>
-        )}
-      </div>
+      {active ? (
+        <ActiveShiftBar shift={active} odo={odo} onEnd={() => setSheet('end')} onOdo={() => setSheet('check')} />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setSheet('check')}
+          className="flex w-full flex-col items-center gap-1 rounded-2xl px-4 py-4 active:bg-tile"
+          aria-label={`Current odometer ${num(odo)}. Tap to update or start a shift`}
+        >
+          <span className="flex items-center gap-1.5 text-xs font-bold text-ink-2">
+            <Gauge size={14} strokeWidth={2.5} /> Odometer
+          </span>
+          <span className="num text-[clamp(2.75rem,15vw,4rem)] font-black leading-none tracking-tight">{num(odo)}</span>
+          <span className="flex items-center gap-1 text-sm font-bold text-accent-text">
+            Tap to update <ChevronRight size={16} strokeWidth={2.5} />
+          </span>
+        </button>
+      )}
 
-      <div className="min-w-0 space-y-4">
-        <MetricsCard vehicle={v} />
-        <PlatformGrid locked={!!active} />
-      </div>
+      <PeriodSummary vehicle={v} />
+
+      {!active && (
+        <button
+          type="button"
+          onClick={() => setSheet('start')}
+          className="flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-2xl font-black text-on-accent active:opacity-85"
+        >
+          <Play size={24} strokeWidth={3} fill="currentColor" /> Start shift
+        </button>
+      )}
 
       <OdoSheet mode={sheet} setMode={setSheet} vehicle={v} active={active} />
     </div>
@@ -67,8 +63,8 @@ function SetupGuide({ odo, onStart }: { odo: number; onStart: () => void }) {
   const unit = useStore((s) => s.settings.unit)
   const steps = [
     ['Vehicle saved', `Odometer chain starts at ${num(odo)} ${unit}.`, true],
-    ['Pick today’s gig apps', 'Tap the platforms you’re running below.', true],
-    ['Start your first shift', 'Confirm the odometer — every mile from here is tracked.', false],
+    ['Gig apps picked', 'You can change them each time you start a shift.', true],
+    ['Start your first shift', 'Confirm the odometer and apps — every mile from here is tracked.', false],
   ] as const
   return (
     <section className="rounded-2xl bg-tile p-4">
@@ -141,14 +137,16 @@ function ActiveShiftBar({ shift, odo, onEnd, onOdo }: { shift: Shift; odo: numbe
 
 /* --------------------------- Metrics card -------------------------- */
 
-function MetricsCard({ vehicle }: { vehicle: Vehicle }) {
+function PeriodSummary({ vehicle }: { vehicle: Vehicle }) {
   const shifts = useStore((s) => s.shifts)
+  const txns = useStore((s) => s.txns)
   const { rate, unit } = useStore((s) => s.settings)
   const [range, setRange] = useState<'week' | 'month' | 'year'>('week')
   const now = useNow(30_000)
   const ledger = useMemo(() => buildLedger(vehicle, shifts), [vehicle, shifts])
   const period: Period = range === 'year' ? yearPeriod(now) : periodFor(range, now)
   const t = mileTotals(ledger, period, now)
+  const m = moneyTotals(txns, vehicle.id, period)
   return (
     <section className="space-y-3">
       <div>
@@ -162,6 +160,20 @@ function MetricsCard({ vehicle }: { vehicle: Vehicle }) {
             { value: 'year', label: 'This Year' },
           ]}
         />
+      </div>
+      <div className="rounded-2xl bg-tile p-4">
+        <div className="text-xs font-bold text-ink-2">Net earnings</div>
+        <div className={cx('num mt-1 text-4xl font-black', m.net < 0 && 'text-stop-text')}>{money(m.net)}</div>
+        <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
+          <div>
+            <div className="text-xs font-bold text-ink-2">Earnings</div>
+            <div className="num mt-0.5 text-xl font-black text-accent-text">{money(m.income)}</div>
+          </div>
+          <div>
+            <div className="text-xs font-bold text-ink-2">Expenses</div>
+            <div className="num mt-0.5 text-xl font-black text-stop-text">{money(m.expense)}</div>
+          </div>
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl bg-tile p-4">
@@ -196,7 +208,7 @@ export function PlatformGrid({ locked }: { locked?: boolean; bare?: boolean }) {
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-black">Apps for {locked ? 'next' : 'this'} shift</h2>
+        <h2 className="text-base font-black">{locked ? 'Apps for next shift' : 'Apps for this shift'}</h2>
         <button
           type="button"
           onClick={() => setAllPlatforms(!allOn)}
@@ -347,13 +359,13 @@ function OdoSheet({ mode, setMode, vehicle, active }: { mode: OdoMode | null; se
       title={title}
       footer={
         ending ? (
-          <Btn tone="go" big className="w-full" disabled={!Number.isFinite(n)} onClick={() => done(endShift(active.id, n, notes.trim(), photo), `Shift saved · ${num(n - active.startOdo)} ${unit} logged`)}>
+          <Btn tone="end" big className="w-full" disabled={!Number.isFinite(n)} onClick={() => done(endShift(active.id, n, notes.trim(), photo), `Shift saved · ${num(n - active.startOdo)} ${unit} logged`)}>
             <Flag size={22} strokeWidth={3} /> End Shift &amp; Save
           </Btn>
         ) : (
           <>
-            <Btn tone="amber" big className="w-full" disabled={!Number.isFinite(n)} onClick={start}>
-              <Play size={22} strokeWidth={3} fill="currentColor" /> Start Shift at {Number.isFinite(n) ? num(n) : '—'}
+            <Btn tone="accent" big className="w-full" disabled={!Number.isFinite(n)} onClick={start}>
+              <Play size={22} strokeWidth={3} fill="currentColor" /> Start shift at {Number.isFinite(n) ? num(n) : '—'}
             </Btn>
             {mode === 'check' && (
               <Btn className="w-full" disabled={!Number.isFinite(n) || n === odo} onClick={() => done(setOdoReading(vehicle.id, n), 'Odometer updated')}>
@@ -393,7 +405,7 @@ function OdoSheet({ mode, setMode, vehicle, active }: { mode: OdoMode | null; se
       <Keypad value={val} fresh={fresh} onChange={(x) => (setVal(x), setFresh(false), setErr(null))} />
 
       {!ending && (
-        <div className="space-y-2 rounded-xl border-2 border-ink p-3">
+        <div className="space-y-2">
           <Segmented
             label="Shift start time"
             value={when}
@@ -410,6 +422,7 @@ function OdoSheet({ mode, setMode, vehicle, active }: { mode: OdoMode | null; se
           )}
         </div>
       )}
+      {!ending && <PlatformGrid />}
       <ErrorText>{err}</ErrorText>
 
       {ending && (
