@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -86,6 +87,14 @@ public class OfferCaptureService extends AccessibilityService {
     private int uberScanMisses;
     private int lastOcrHash;
     private long lastCoveredNoteAt;
+    private final Map<String, Integer> lastEarningsHash = new HashMap<>();
+    private long lastEarningsShotAt;
+    private boolean earningsShooting;
+
+    private static final long EARNINGS_SHOT_GAP_MS = 4000;
+    private static final int EARNINGS_SHOT_WIDTH = 720;
+    private static final Pattern MONEY = Pattern.compile("\\$\\s?[\\d,]+\\.\\d{2}");
+    private static final String[] EARNINGS_WORDS = { "earnings", "online time", "online hours", "time online", "pay statement", "weekly summary", "cash out", "tips" };
 
     @Override
     protected void onServiceConnected() {
@@ -257,8 +266,10 @@ public class OfferCaptureService extends AccessibilityService {
                 AppScreen s = screens.get(app);
                 if (!s.present || s.nodes.length() == 0 || !underCap) continue;
                 boolean offer = app.equals("lyft") ? lyftOffer : uberSuspect;
-                // Digits are ignored so clocks, countdowns and distances do not count as changes.
-                int hash = s.sig.toString().replaceAll("[0-9]", "").hashCode();
+                // Digits are ignored so clocks, countdowns and distances do not count as changes;
+                // on an earnings screen they are the point (another day has the same layout).
+                String layout = s.sig.toString().replaceAll("[0-9]", "");
+                int hash = earningsScreen(s.plain) ? (layout + moneyText(s.plain)).hashCode() : layout.hashCode();
                 Integer prev = lastHash.get(app);
                 if (prev != null && prev == hash && !offer) continue;
                 long gap = offer ? GAP_OFFER_MS : app.equals("lyft") ? GAP_LYFT_MS : GAP_UBER_MS;
@@ -314,6 +325,25 @@ public class OfferCaptureService extends AccessibilityService {
                 }
             }
             if (!uberSuspect) uberScanMisses = 0;
+
+            // 5. Earnings screens: a picture and its recognised text, for building the earnings
+            //    reader from real screens. Once per distinct screen, never during an offer.
+            if (Build.VERSION.SDK_INT >= 30 && underCap && !earningsShooting && now - lastEarningsShotAt >= EARNINGS_SHOT_GAP_MS) {
+                for (String app : APPS) {
+                    AppScreen s = screens.get(app);
+                    boolean offer = app.equals("lyft") ? lyftOffer : uberSuspect;
+                    if (!s.present || offer || !earningsScreen(s.plain)) continue;
+                    // The layout plus the dollar amounts: a clock ticking is not a new screen.
+                    int hash = (s.sig.toString().replaceAll("[0-9]", "") + moneyText(s.plain)).hashCode();
+                    Integer prev = lastEarningsHash.get(app);
+                    if (prev != null && prev == hash) continue;
+                    lastEarningsHash.put(app, hash);
+                    lastEarningsShotAt = now;
+                    earningsShooting = true;
+                    earningsShot(app, new Rect(s.bounds), now);
+                    break;
+                }
+            }
 
             // Keep looking while something is unresolved, even if the apps go quiet.
             if (lyft.hasOpen() || uberOffers.hasOpen() || (afterShotPending && !lyftOffer)) {
@@ -435,6 +465,111 @@ public class OfferCaptureService extends AccessibilityService {
             });
         } catch (Exception ex) {
             write(error("shot_failed", ex));
+        }
+    }
+
+    /** A driver app's earnings page: an earnings word and a dollar amount with cents on screen. */
+    static boolean earningsScreen(List<OfferNode> plain) {
+        boolean word = false;
+        boolean money = false;
+        for (OfferNode n : plain) {
+            String l = n.label();
+            if (!word) {
+                String low = l.toLowerCase(java.util.Locale.US);
+                for (String w : EARNINGS_WORDS) {
+                    if (low.contains(w)) {
+                        word = true;
+                        break;
+                    }
+                }
+            }
+            if (!money && MONEY.matcher(l).find()) money = true;
+            if (word && money) return true;
+        }
+        return false;
+    }
+
+    /** Every dollar amount on screen, in order. */
+    private static String moneyText(List<OfferNode> plain) {
+        StringBuilder b = new StringBuilder();
+        for (OfferNode n : plain) {
+            java.util.regex.Matcher m = MONEY.matcher(n.label());
+            while (m.find()) b.append(m.group()).append(';');
+        }
+        return b.toString();
+    }
+
+    /** Saves a picture of one app's earnings screen and logs the text read from it. */
+    @RequiresApi(30)
+    private void earningsShot(final String app, final Rect bounds, final long now) {
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+                @Override
+                public void onSuccess(@NonNull final ScreenshotResult result) {
+                    worker.post(() -> {
+                        Bitmap bmp = null;
+                        try {
+                            bmp = grab(result, bounds);
+                        } catch (Exception ex) {
+                            write(error("earnings_shot_failed", ex));
+                        }
+                        if (bmp == null) {
+                            earningsShooting = false;
+                            return;
+                        }
+                        try {
+                            String name = now + "-earnings.jpg";
+                            JSONObject o = event("shot", app);
+                            o.put("name", name);
+                            o.put("reason", "earnings");
+                            CaptureStore.append(OfferCaptureService.this, o.toString());
+                            CaptureStore.trimShots(OfferCaptureService.this);
+                            saveJpeg(bmp, new File(CaptureStore.shotsDir(OfferCaptureService.this), name), EARNINGS_SHOT_WIDTH);
+                        } catch (Exception ex) {
+                            write(error("earnings_shot_failed", ex));
+                        }
+                        final Bitmap image = scaleToWidth(bmp, OCR_MAX_WIDTH);
+                        TextReader.read(image, workerExecutor, new TextReader.Callback() {
+                            @Override
+                            public void onText(List<OcrLine> lines, List<OcrLine> words) {
+                                try {
+                                    JSONArray arr = new JSONArray();
+                                    for (int i = 0; i < lines.size() && i < 120; i++) {
+                                        OcrLine l = lines.get(i);
+                                        arr.put(new JSONArray().put(l.text).put(l.left).put(l.top).put(l.height()));
+                                    }
+                                    JSONObject o = event("ocr", app);
+                                    o.put("reason", "earnings");
+                                    o.put("size", image.getWidth() + "x" + image.getHeight());
+                                    o.put("lines", arr);
+                                    CaptureStore.append(OfferCaptureService.this, o.toString());
+                                } catch (Exception ex) {
+                                    write(error("earnings_ocr_failed", ex));
+                                } finally {
+                                    image.recycle();
+                                    earningsShooting = false;
+                                }
+                            }
+
+                            @Override
+                            public void onError(Exception e) {
+                                write(error("earnings_ocr_failed", e));
+                                image.recycle();
+                                earningsShooting = false;
+                            }
+                        });
+                    });
+                }
+
+                @Override
+                public void onFailure(int errorCode) {
+                    shotFailed(errorCode);
+                    earningsShooting = false;
+                }
+            });
+        } catch (Exception ex) {
+            write(error("earnings_shot_failed", ex));
+            earningsShooting = false;
         }
     }
 

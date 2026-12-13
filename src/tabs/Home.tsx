@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { BreakStepper, Btn, cx, ErrorText, Field, inputCls, Keypad, OdometerDrum, PhotoInput, Segmented, Sheet, Swatches } from '../components/ui'
 import { SWATCHES } from '../lib/defaults'
 import { activeShiftOf, buildLedger, chainFloor, currentOdo, fmtClock, fmtDuration, fmtTime, grossMinutes, mileTotals, money, moneyTotals, num, periodFor, shiftLengthMin, toLocalInput, weekLabel, yearPeriod, type Period } from '../lib/engine'
+import { offerEstimate, useOffers } from '../lib/estimate'
 import { duePrompt, goalProgress, type GoalLine, type GoalStatus } from '../lib/goals'
 import { GoalsSheet, type GoalFocus } from '../components/GoalsSheet'
 import { toast, useNow, useStore, useVehicle } from '../lib/store'
@@ -224,7 +225,11 @@ function PeriodSummary({ vehicle }: { vehicle: Vehicle }) {
   const ledger = useMemo(() => buildLedger(vehicle, shifts), [vehicle, shifts])
   const period: Period = range === 'year' ? yearPeriod(now) : periodFor(range, now)
   const t = mileTotals(ledger, period, now)
-  const m = moneyTotals(txns, vehicle.id, period)
+  const real = moneyTotals(txns, vehicle.id, period)
+  // Accepted offers stand in for earnings on app days with none entered yet.
+  const offers = useOffers()
+  const est = offerEstimate(offers, shifts, txns, vehicle.id, period, now)
+  const m = { ...real, income: real.income + est.amount, net: real.net + est.amount }
   const goals = useStore((s) => s.goals)
   const goalsOn = useStore((s) => s.settings.goalsOn ?? true)
   const prog = goalsOn ? goalProgress(goals, period, now, { earn: m.income, net: m.net }) : { earn: null, net: null }
@@ -273,6 +278,11 @@ function PeriodSummary({ vehicle }: { vehicle: Vehicle }) {
             <Money value={m.income} />
           </div>
           <GoalLine line={prog.earn} />
+          {est.amount > 0 && (
+            <div className="num mt-0.5 text-xs text-ink-2" style={{ fontWeight: 500 }}>
+              incl. {money(est.amount)} est.
+            </div>
+          )}
         </div>
         <div className="rounded-2xl bg-tile p-4">
           <div className="text-xs font-bold text-ink-2">Expenses</div>
@@ -295,6 +305,11 @@ function PeriodSummary({ vehicle }: { vehicle: Vehicle }) {
         </div>
       </div>
       <p className="px-1 text-xs font-bold text-ink-2">{period.mode === 'week' ? weekLabel(period) : period.label}</p>
+      {est.amount > 0 && (
+        <p className="px-1 text-xs font-semibold text-ink-2">
+          Earnings include <span className="num text-ink">{money(est.amount)}</span> estimated from {est.rides} accepted {est.rides === 1 ? 'ride' : 'rides'} on days with no earnings entered yet. Tips aren't counted. The real total replaces it once you import or add that day's earnings.
+        </p>
+      )}
     </section>
   )
 }

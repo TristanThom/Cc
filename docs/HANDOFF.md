@@ -99,6 +99,17 @@ workflow write access, and the run failed to start.
   (`GoalPrompts.java`, the same evenings in the phone's local time; the app sends which
   upcoming periods are planned). Alarms are re-set each time the app opens; a reboot drops
   them until then. Older backups load with no goals. Not yet tried on a phone.
+- Estimated earnings (Dec 2026, same branch, `src/lib/estimate.ts`): Home adds the fares of
+  accepted offers to Earnings and Net for app days (Uber 4 AM, Lyft 5 AM) that have no income
+  entered for that app yet, only for offers that came in during a shift of the selected
+  vehicle. The offer's bonus line is left out because it isn't known whether Lyft's fare
+  already includes it. Tips are missing, so it runs low; any real income for that app day
+  replaces the whole day's estimate. Shown as "incl. $X est." with a note under the tiles.
+- Earnings-screen capture (step toward reading earnings automatically): `OfferCaptureService`
+  saves a picture ("-earnings.jpg", 720 px wide) and the on-device text ("ocr" with reason
+  "earnings") whenever an Uber or Lyft screen shows an earnings word and a dollar amount, once
+  per distinct set of amounts, at most every 4 s. On those screens the "screen" log entry also
+  keeps changed amounts. No parser yet: it waits for real logs of each app's Earnings tab.
 
 ## Offer tracking (accessibility service)
 
