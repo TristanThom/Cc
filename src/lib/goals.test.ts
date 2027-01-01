@@ -69,9 +69,11 @@ describe('planning prompts', () => {
     expect(duePrompt({ ...set, skipped: ['w2026-12-21'] }, et(20, 19))).toBeNull()
   })
 
-  it('asks on Dec 31 evening for next year, before next month', () => {
+  it('asks on Dec 30 evening for next year, then on Dec 31 for next month', () => {
     const late = { ...set, day: { ...set.day, ...{ '2026-12-28': { earn: 100 } } } }
-    expect(duePrompt(late, et(31, 19))).toMatchObject({ kind: 'year', key: '2027' })
+    expect(duePrompt(late, et(30, 15))).toBeNull()
+    expect(duePrompt(late, et(30, 19))).toMatchObject({ kind: 'year', key: '2027' })
+    expect(duePrompt(late, et(31, 12))).toMatchObject({ kind: 'year', key: '2027' }) // the new year has started
     expect(duePrompt({ ...late, year: { ...late.year, '2027': { earn: 60000 } } }, et(31, 19))).toMatchObject({ kind: 'month', key: '2027-01' })
   })
 

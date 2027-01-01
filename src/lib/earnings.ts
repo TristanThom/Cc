@@ -183,7 +183,8 @@ function parseGroup(lines: OcrLine[], words: OcrWord[], width: number): Earnings
   if (dates.length) g.date = { month: MONTHS.indexOf(dates[0].m[1].toLowerCase().slice(0, 3)) + 1, day: Number(dates[0].m[2]) }
   if (range) {
     const start = { month: MONTHS.indexOf(range[1].toLowerCase().slice(0, 3)) + 1, day: Number(range[2]) }
-    g.date = start
+    // A selected day whose number can't be read stays undated: the week's first day would be a guess.
+    g.date = selected ? null : start
     if (selected) {
       // The day number sits just above the highlighted weekday; find it within the week.
       const above = (words.length ? words : lines)
@@ -225,7 +226,19 @@ export function parseEarnings(ocr: OcrResult): EarningsGroup[] {
 export function mergeGroups(groups: EarningsGroup[]): { groups: EarningsGroup[]; conflicts: string[] } {
   const out: EarningsGroup[] = []
   const conflicts: string[] = []
-  for (const g of groups) {
+  // A scrolled-down screen often shows no date. When only one dated record of that app fits, it belongs there.
+  const dated = groups.filter((g) => g.date)
+  const placed = groups.map((g) => {
+    if (g.date || !g.platform) return g
+    const home = dated.filter((d) => d.platform === g.platform)
+    const keys = new Set(home.map((d) => `${d.period}|${d.date!.month}|${d.date!.day}`))
+    if (keys.size !== 1) return g
+    const total = home.find((d) => d.total !== null)?.total ?? null
+    const same = total !== null && g.total !== null && Math.abs(total - g.total) <= 0.005
+    const fits = same || (home[0].period === 'day' && g.period === 'day' && g.total === null)
+    return fits ? { ...g, period: home[0].period, date: home[0].date } : g
+  })
+  for (const g of [...placed.filter((g) => g.date), ...placed.filter((g) => !g.date)]) {
     const same = out.find((o) => o.platform === g.platform && o.period === g.period && (o.date?.month ?? 0) === (g.date?.month ?? 0) && (o.date?.day ?? 0) === (g.date?.day ?? 0))
     if (!same) {
       out.push({ ...g, stats: { ...g.stats } })

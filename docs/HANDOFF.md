@@ -95,16 +95,20 @@ workflow write access, and the run failed to start.
   least 85% yellow, below that red. It uses the Home totals, which are the selected vehicle's.
   `settings.goalsOn` (default on) turns colors and prompts off; then Net is teal and Earnings
   white. Prompts: a Home card (current year/month/week missing, or the next one Sunday 6 PM,
-  month's last day 6 PM, Dec 31 6 PM, Eastern), a sign-up step, and phone reminders
+  month's last day 6 PM, Dec 30 6 PM, Eastern), a sign-up step, and phone reminders
   (`GoalPrompts.java`, the same evenings in the phone's local time; the app sends which
   upcoming periods are planned). Alarms are re-set each time the app opens; a reboot drops
   them until then. Older backups load with no goals. Not yet tried on a phone.
-- Estimated earnings (Dec 2026, same branch, `src/lib/estimate.ts`): Home adds the fares of
-  accepted offers to Earnings and Net for app days (Uber 4 AM, Lyft 5 AM) that have no income
-  entered for that app yet, only for offers that came in during a shift of the selected
-  vehicle. The offer's bonus line is left out because it isn't known whether Lyft's fare
-  already includes it. Tips are missing, so it runs low; any real income for that app day
-  replaces the whole day's estimate. Shown as "incl. $X est." with a note under the tiles.
+- No estimated earnings (removed Jan 2027): Home totals hold only entered or imported money. The
+  earlier estimate from accepted offers ran far off real pay and double-counted when an import
+  was saved under the wrong day.
+- Import dates: a screenshot that doesn't show which day it is leaves the date empty and the
+  driver must pick it (buttons for the app's last three days). Never fall back to today or to
+  the first day of Uber's week header.
+- History > Money (`src/components/MoneyLog.tsx`, `src/lib/moneyLog.ts`): all income and
+  expenses by day; tap to edit or delete with the same sheet as the Income tab.
+- Driving year (`yearPeriod`, `yearKey`): Dec 31 4 AM Eastern to the next Dec 31 4 AM. Used by
+  Home's This Year and yearly goals. Taxes stays on the calendar year on purpose.
 - Earnings-screen capture (step toward reading earnings automatically): `OfferCaptureService`
   saves a picture ("-earnings.jpg", 720 px wide) and the on-device text ("ocr" with reason
   "earnings") whenever an Uber or Lyft screen shows an earnings word and a dollar amount, once

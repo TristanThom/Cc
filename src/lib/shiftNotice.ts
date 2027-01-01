@@ -72,7 +72,7 @@ export function useShiftNotification() {
     ShiftNotifier.configurePrompts({ enabled: prompts, idleMin }).catch(() => {})
   }, [prompts, idleMin])
 
-  // Goal-planning reminders (Sunday, month's end, Dec 31) also run with the app closed.
+  // Goal-planning reminders (Sunday, month's end, Dec 30) also run with the app closed.
   // The phone skips any upcoming period that already has goals; the day changing re-sends.
   const goals = useStore((s) => s.goals)
   const goalsOn = useStore((s) => s.settings.goalsOn ?? true)

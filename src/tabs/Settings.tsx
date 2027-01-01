@@ -153,7 +153,7 @@ export default function Settings() {
             <span>
               Earnings goals
               <span className="block text-xs font-semibold text-ink-2">
-                Home colors Earnings and Net green when you're on track, yellow at risk, red behind. You're asked to plan daily goals Sunday evening, the month on its last evening, and the year on Dec 31. Off: Net shows green and Earnings white.
+                Home colors Earnings and Net green when you're on track, yellow at risk, red behind. You're asked to plan daily goals Sunday evening, the month on its last evening, and the year on the evening of Dec 30. Off: Net shows green and Earnings white.
               </span>
             </span>
             <input type="checkbox" className="size-7 shrink-0 accent-[#0d9488]" checked={goalsOn} onChange={(e) => setGoalsOn(e.target.checked)} />

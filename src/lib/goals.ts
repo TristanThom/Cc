@@ -21,7 +21,8 @@ const wallDate = (wall: number) => {
 /** The pay-week day (4 AM to 4 AM Eastern) containing `ts`, as "2026-12-14". */
 export const dayKey = (ts: number) => wallDate(etWall(ts) - 4 * HOUR)
 export const monthKey = (ts: number) => wallDate(etWall(ts)).slice(0, 7)
-export const yearKey = (ts: number) => wallDate(etWall(ts)).slice(0, 4)
+/** The driving year (from Dec 31, 4 AM Eastern) containing `ts`, as "2027". */
+export const yearKey = (ts: number) => yearPeriod(ts).label
 
 export const hasGoal = (a?: GoalAmount) => !!a && ((a.earn ?? 0) > 0 || (a.net ?? 0) > 0)
 
@@ -107,7 +108,7 @@ const weekHasGoals = (g: Goals, start: number) => weekDays(start).some((d) => ha
 /**
  * The planning prompt due now, if any: the current year, month or week when it has no goals,
  * and the next one in its planning window — Sunday from 6 PM for next week's daily goals, the
- * month's last day from 6 PM for next month, Dec 31 from 6 PM for next year.
+ * month's last day from 6 PM for next month, Dec 30 from 6 PM for next year (it starts Dec 31).
  */
 export function duePrompt(goals: Goals | undefined, now: number): GoalPrompt | null {
   const g = goals ?? emptyGoals()
@@ -134,7 +135,7 @@ export function duePrompt(goals: Goals | undefined, now: number): GoalPrompt | n
 
   return (
     year(thisYear) ??
-    (w.getUTCMonth() === 11 && w.getUTCDate() === 31 && evening ? year(yearKey(nextYearTs)) : null) ??
+    (w.getUTCMonth() === 11 && w.getUTCDate() === 30 && evening ? year(yearKey(nextYearTs)) : null) ??
     month(now) ??
     (lastDayOfMonth && evening ? month(nextMonthTs) : null) ??
     (isSunday && evening ? week(weekEnd(ws)) : null) ??

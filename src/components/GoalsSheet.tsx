@@ -127,7 +127,7 @@ export function GoalsEditor({ focus, onSaved, saveLabel = 'Save goals' }: { focu
             <MoneyInput label="Earnings goal" value={year.earn} onChange={(earn) => setYear({ ...year, earn })} placeholder="60000" />
             <MoneyInput label="Net goal" value={year.net} onChange={(net) => setYear({ ...year, net })} placeholder="45000" />
           </div>
-          <p className="text-xs font-semibold text-ink-2">Runs January 1 to December 31 and starts fresh each year. Earnings is before expenses; net is what you keep.</p>
+          <p className="text-xs font-semibold text-ink-2">Runs December 31 to December 30, so New Year's Eve counts toward the new year. Earnings is before expenses; net is what you keep.</p>
         </div>
       )}
 

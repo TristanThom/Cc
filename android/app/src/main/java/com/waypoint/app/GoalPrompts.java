@@ -20,7 +20,7 @@ import java.util.Set;
  * Goal-planning reminders, posted with the app closed:
  *  - Sunday 6 PM: plan next week's daily goals.
  *  - The last day of a month, 6 PM: set next month's goals.
- *  - Dec 31, 6 PM: set next year's goals (the yearly goal resets each calendar year).
+ *  - Dec 30, 6 PM: set next year's goals (the yearly goal resets on Dec 31).
  * The app sends which upcoming periods already have goals ("w2026-12-21", "m2027-01",
  * "y2027"); those are skipped. One inexact alarm is kept for the next of these evenings.
  * Times are the phone's local time.
@@ -64,7 +64,7 @@ public final class GoalPrompts {
         return PendingIntent.getBroadcast(c, REQUEST, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    /** The next Sunday or month's-last-day at 6 PM, strictly after `now`. */
+    /** The next Sunday, month's last day or Dec 30 at 6 PM, strictly after `now`. */
     static long nextEvening(Calendar now) {
         Calendar d = (Calendar) now.clone();
         d.set(Calendar.HOUR_OF_DAY, HOUR);
@@ -72,7 +72,7 @@ public final class GoalPrompts {
         d.set(Calendar.SECOND, 0);
         d.set(Calendar.MILLISECOND, 0);
         for (int i = 0; i < 40; i++) {
-            if (d.getTimeInMillis() > now.getTimeInMillis() && (isSunday(d) || isLastDayOfMonth(d))) return d.getTimeInMillis();
+            if (d.getTimeInMillis() > now.getTimeInMillis() && (isSunday(d) || isLastDayOfMonth(d) || isDec30(d))) return d.getTimeInMillis();
             d.add(Calendar.DAY_OF_MONTH, 1);
         }
         return d.getTimeInMillis();
@@ -86,8 +86,8 @@ public final class GoalPrompts {
         return d.get(Calendar.DAY_OF_MONTH) == d.getActualMaximum(Calendar.DAY_OF_MONTH);
     }
 
-    private static boolean isDec31(Calendar d) {
-        return d.get(Calendar.MONTH) == Calendar.DECEMBER && d.get(Calendar.DAY_OF_MONTH) == 31;
+    private static boolean isDec30(Calendar d) {
+        return d.get(Calendar.MONTH) == Calendar.DECEMBER && d.get(Calendar.DAY_OF_MONTH) == 30;
     }
 
     private static String nextWeekKey(Calendar today) {
@@ -117,7 +117,7 @@ public final class GoalPrompts {
         Set<String> done = prefs(c).getStringSet("done", new HashSet<>());
         boolean week = isSunday(today) && !done.contains(nextWeekKey(today));
         boolean month = isLastDayOfMonth(today) && !done.contains(nextMonthKey(today));
-        boolean year = isDec31(today) && !done.contains(nextYearKey(today));
+        boolean year = isDec30(today) && !done.contains(nextYearKey(today));
         if (year) {
             int y = today.get(Calendar.YEAR) + 1;
             return new String[] { "Set your " + y + " goals", "A new year starts tomorrow. Set your earnings and net goals for " + y + "." };

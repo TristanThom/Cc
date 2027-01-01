@@ -192,3 +192,26 @@ describe('earnings screenshot parsing', () => {
     expect(new Date(resolveDate({ month: 12, day: 30 }, now)).getFullYear()).toBe(2025)
   })
 })
+
+describe('undated screens', () => {
+  const g = (o: object) => ({ platform: 'Uber' as const, period: 'day' as const, date: null, total: null, tips: null, netFare: null, promotions: null, stats: {}, ...o })
+  const dec31 = { month: 12, day: 31 }
+  it('joins the one dated record of that app when the totals agree, whatever the order', () => {
+    const r = mergeGroups([g({ total: 355.49, tips: 12 }), g({ total: 355.49, date: dec31 })]).groups
+    expect(r).toHaveLength(1)
+    expect(r[0]).toMatchObject({ total: 355.49, tips: 12, date: dec31 })
+  })
+  it('joins a matching week instead of adding the same money twice', () => {
+    expect(mergeGroups([g({ period: 'week', date: { month: 12, day: 28 }, total: 355.49 }), g({ total: 355.49 })]).groups).toHaveLength(1)
+  })
+  it('stays undated when the total differs or two days could fit', () => {
+    expect(mergeGroups([g({ total: 100, date: dec31 }), g({ total: 355.49 })]).groups[1].date).toBeNull()
+    expect(mergeGroups([g({ total: 1, date: dec31 }), g({ total: 2, date: { month: 12, day: 30 } }), g({ tips: 5 })]).groups).toHaveLength(3)
+  })
+  it("doesn't take the week's first day for a selected day it can't read", () => {
+    const line = (text: string, x: number, y: number): OcrLine => ({ text, x, y, w: text.length * 15, h: 30 })
+    const lines = [line('Dec 28 - Jan 4', 388, 144), { ...line('$355.49', 422, 280), h: 60 }, line('Net Fare', 66, 1483), line('$269.82', 65, 1540)]
+    const words = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((t, i) => ({ ...line(t, 100 + i * 140, 752), color: t === 'Thu' ? '#276ef1' : '#ffffff' }))
+    expect(parseEarnings({ width: 1100, height: 1738, lines, words } as never)[0]).toMatchObject({ period: 'day', date: null, total: 355.49 })
+  })
+})

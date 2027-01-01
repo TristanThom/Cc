@@ -2,7 +2,7 @@ import { Flag, ImageUp, Plus } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { mergeGroups, parseEarnings, resolveDate, type EarningsGroup, type EarningsStats, type OcrResult } from '../lib/earnings'
 import { fmtDuration, money, weekEnd, weekStart } from '../lib/engine'
-import { toDateKey, weekKey } from '../lib/hours'
+import { appDayKey, toDateKey, weekKey } from '../lib/hours'
 import { isNative } from '../lib/native'
 import { keepForCheck, readPicture } from '../lib/ocr'
 import { OfferCapture } from '../lib/offers'
@@ -16,7 +16,9 @@ interface Draft {
   app: string
   detected: boolean
   period: 'day' | 'week'
-  date: string // yyyy-mm-dd
+  /** yyyy-mm-dd; empty until the driver picks one when the screenshot doesn't show the day. */
+  date: string
+  /** The date was read from the screenshot, and not changed since. */
   dated: boolean
   include: boolean
   total: string
@@ -27,9 +29,16 @@ interface Draft {
 }
 
 const DAY = 86_400_000
+const chipFmt = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const noon = (key: string) => {
   const [y, m, d] = key.split('-').map(Number)
   return new Date(y, m - 1, d, 12).getTime()
+}
+
+/** The app's own current day (Uber's starts 4 AM, Lyft's 5 AM) and the two before it. */
+const recentDays = (app: string, now: number) => {
+  const today = noon(appDayKey(app, now))
+  return [0, 1, 2].map((i) => toDateKey(today - i * DAY))
 }
 
 const statChips = (s: EarningsStats): string[] =>
@@ -108,7 +117,8 @@ export default function EarningsImport({ vehicleId }: { vehicleId: string }) {
     app: (g.platform && cats.find((c) => c.name.toLowerCase() === g.platform!.toLowerCase())?.name) || g.platform || cats[0]?.name || 'Earnings',
     detected: g.platform !== null,
     period: g.period,
-    date: toDateKey(resolveDate(g.date, now)),
+    // Never guess the day: after midnight "today" is usually the wrong one.
+    date: g.date || g.period === 'week' ? toDateKey(resolveDate(g.date, now)) : '',
     dated: g.date !== null,
     include: g.total !== null,
     total: g.total !== null ? g.total.toFixed(2) : '',
@@ -147,7 +157,7 @@ export default function EarningsImport({ vehicleId }: { vehicleId: string }) {
     const now = Date.now()
     if (groups.length === 0) {
       void logForImprovement('nothing found')
-      setDrafts([{ id: nextId.current++, app: cats[0]?.name ?? 'Earnings', detected: false, period: 'day', date: toDateKey(now), dated: false, include: true, total: '', tips: '', netFare: null, promotions: null, stats: {} }])
+      setDrafts([{ id: nextId.current++, app: cats[0]?.name ?? 'Earnings', detected: false, period: 'day', date: '', dated: false, include: true, total: '', tips: '', netFare: null, promotions: null, stats: {} }])
       setNotes([])
       setErr("Couldn't find earnings or stats in " + (files.length > 1 ? 'those images' : 'that image') + '. You can type the amount in below. What was read has been saved to the capture log so this kind of screen can be added.')
     } else {
@@ -166,6 +176,7 @@ export default function EarningsImport({ vehicleId }: { vehicleId: string }) {
   const save = () => {
     const now = Date.now()
     for (const d of drafts) {
+      if (!d.date) return setErr(`Pick the day these ${d.app} earnings are from.`)
       const ts = noon(d.date)
       if (!Number.isFinite(ts)) return setErr('Pick a valid date.')
       if (ts > now + DAY) return setErr("The date can't be in the future.")
@@ -226,7 +237,7 @@ export default function EarningsImport({ vehicleId }: { vehicleId: string }) {
               <Segmented
                 label={`${d.app} period`}
                 value={d.period}
-                onChange={(period) => patch(d.id, { period })}
+                onChange={(period) => patch(d.id, period === d.period ? {} : period === 'day' ? { period, date: '', dated: false } : { period, date: d.date || toDateKey(Date.now()) })}
                 options={[
                   { value: 'day', label: 'One day' },
                   { value: 'week', label: 'Whole week' },
@@ -234,10 +245,19 @@ export default function EarningsImport({ vehicleId }: { vehicleId: string }) {
               />
               <Field
                 label={d.period === 'week' ? 'Any date in that week' : 'Date'}
-                hint={d.dated ? 'Read from the screenshot.' : d.period === 'week' ? "The screenshot didn't show a date, so this is this week. Change it if it's an earlier week." : "The screenshot didn't show a date, so this is today."}
+                hint={d.dated ? 'Read from the screenshot.' : d.period === 'week' ? "Change it if it's an earlier week." : d.date ? undefined : "The screenshot doesn't show which day this is. Pick the day your shift started."}
               >
-                <input type="date" className={inputCls} value={d.date} max={toDateKey(Date.now())} onChange={(e) => patch(d.id, { date: e.target.value, dated: true })} />
+                <input type="date" className={inputCls} value={d.date} max={toDateKey(Date.now())} onChange={(e) => patch(d.id, { date: e.target.value, dated: false })} />
               </Field>
+              {d.period === 'day' && !d.dated && (
+                <div className="grid grid-cols-3 gap-2" role="group" aria-label={`Recent days for ${d.app}`}>
+                  {recentDays(d.app, Date.now()).map((key) => (
+                    <button key={key} type="button" aria-pressed={d.date === key} onClick={() => patch(d.id, { date: key })} className={cx('min-h-12 rounded-xl border-2 border-ink px-1 text-sm font-extrabold', d.date === key ? 'bg-ink text-on-ink' : 'bg-surface')}>
+                      {chipFmt.format(noon(key))}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className={cx('rounded-xl border-2 p-2', d.include ? 'border-ink' : 'border-line')}>
                 <label className="flex min-h-12 items-center gap-3">

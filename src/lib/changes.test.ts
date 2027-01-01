@@ -21,10 +21,11 @@ describe('This Year period and week label', () => {
   it('covers the calendar year in Eastern time', () => {
     const y = yearPeriod(nov11)
     expect(y.label).toBe('2026')
-    expect(new Date(y.start).toISOString()).toBe('2026-01-01T05:00:00.000Z')
-    expect(new Date(y.end).toISOString()).toBe('2027-01-01T05:00:00.000Z')
-    expect(inPeriod(Date.UTC(2026, 0, 1, 4, 59), y)).toBe(false) // still Dec 31 in New York
-    expect(inPeriod(Date.UTC(2026, 11, 31, 23), y)).toBe(true)
+    expect(new Date(y.start).toISOString()).toBe('2025-12-31T09:00:00.000Z') // Dec 31, 4 AM in New York
+    expect(new Date(y.end).toISOString()).toBe('2026-12-31T09:00:00.000Z')
+    expect(inPeriod(Date.UTC(2026, 11, 31, 8, 59), y)).toBe(true)
+    expect(yearPeriod(Date.UTC(2026, 11, 31, 20)).label).toBe('2027') // New Year's Eve, 3 PM
+    expect(yearPeriod(Date.UTC(2026, 11, 31, 8, 59)).label).toBe('2026') // Dec 31, 3:59 AM
   })
   it('labels the week by its Monday without changing the week itself', () => {
     const w = periodFor('week', nov11)

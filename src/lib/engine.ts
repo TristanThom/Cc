@@ -76,10 +76,14 @@ export function periodFor(mode: PeriodMode, ts: number): Period {
   return { mode, start, end: monthEnd(start), label: etMonth.format(start) }
 }
 
-/** The calendar year (Eastern time) containing `ts`: what matters for taxes. */
+/**
+ * The driving year containing `ts`. It starts on Dec 31 at 4 AM Eastern, so the whole New Year's
+ * Eve shift belongs to the new year. Taxes don't use this: History's Taxes section stays on the
+ * calendar year.
+ */
 export function yearPeriod(ts: number): Period {
-  const y = new Date(etWall(ts)).getUTCFullYear()
-  return { mode: 'year', start: fromEtWall(Date.UTC(y, 0, 1)), end: fromEtWall(Date.UTC(y + 1, 0, 1)), label: String(y) }
+  const y = new Date(etWall(ts) - 4 * HOUR + DAY).getUTCFullYear()
+  return { mode: 'year', start: fromEtWall(Date.UTC(y - 1, 11, 31, 4)), end: fromEtWall(Date.UTC(y, 11, 31, 4)), label: String(y) }
 }
 
 /** Short label for a payout week, e.g. "Week of Nov 9". */

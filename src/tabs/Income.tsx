@@ -304,7 +304,7 @@ function PeriodPicker({
 
 const CHIPS: Record<TxnType, number[]> = { income: [25, 50, 100, 200], expense: [20, 35, 50, 75] }
 
-function TxnSheet({ open, target, onClose, vehicleId, defaultTs }: { open: boolean; target: Txn | 'new'; onClose: () => void; vehicleId: string; defaultTs: number | null }) {
+export function TxnSheet({ open, target, onClose, vehicleId, defaultTs }: { open: boolean; target: Txn | 'new'; onClose: () => void; vehicleId: string; defaultTs: number | null }) {
   const categories = useStore((s) => s.categories)
   const { saveTxn, deleteTxn, ensureCategory } = useStore.getState()
   const existing = target !== 'new' ? target : null
